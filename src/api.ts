@@ -2336,6 +2336,11 @@ export async function cancelarRecordatorio(id: number): Promise<ResumenRecordato
   return datos.data as ResumenRecordatorio
 }
 
+export async function reintentarRecordatorio(id: number): Promise<ResumenRecordatorio> {
+  const datos = await solicitar(`${RUTA_RECORDATORIOS}/${id}/reintentar`, { method: 'PUT', conToken: true })
+  return datos.data as ResumenRecordatorio
+}
+
 type Opciones = {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE'
   cuerpo?: object

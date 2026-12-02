@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlarmClock, Plus } from 'lucide-react'
-import { cancelarRecordatorio, leerRecordatorios, type ResumenRecordatorio } from '@/api'
+import { cancelarRecordatorio, leerRecordatorios, reintentarRecordatorio, type ResumenRecordatorio } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,15 @@ export function Recordatorios() {
       cliente.invalidateQueries({ queryKey: CLAVE_RECORDATORIOS })
     },
     onError: (error) => avisoError(error, 'No se pudo cancelar'),
+  })
+
+  const reintentar = useMutation({
+    mutationFn: (id: number) => reintentarRecordatorio(id),
+    onSuccess: () => {
+      avisoExito('Recordatorio en cola otra vez')
+      cliente.invalidateQueries({ queryKey: CLAVE_RECORDATORIOS })
+    },
+    onError: (error) => avisoError(error, 'No se pudo reintentar'),
   })
 
   return (
@@ -83,10 +92,17 @@ export function Recordatorios() {
                 Cancelar
               </Button>
             ) : null}
-            {fila.estado === 'fallido' && fila.detalle ? (
-              <span className="max-w-48 truncate text-xs text-rose-600" title={fila.detalle}>
-                {fila.detalle}
-              </span>
+            {fila.estado === 'fallido' ? (
+              <div className="flex max-w-64 flex-col items-end gap-1">
+                {fila.detalle ? (
+                  <span className="truncate text-xs text-rose-600" title={fila.detalle}>
+                    {fila.detalle}
+                  </span>
+                ) : null}
+                <Button variant="outline" size="sm" className="rounded-lg" disabled={reintentar.isPending} onClick={() => reintentar.mutate(fila.id)}>
+                  Reintentar
+                </Button>
+              </div>
             ) : null}
           </div>
         )}
