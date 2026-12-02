@@ -2203,6 +2203,8 @@ const RUTA_RECORDATORIOS = '/v1/recordatorios'
 
 export type EstadoRecordatorio = 'programado' | 'enviando' | 'terminado' | 'cancelado' | 'fallido'
 
+export type RecurrenciaRecordatorio = 'una_vez' | 'diario' | 'semanal'
+
 export type ResumenRecordatorio = {
   id: number
   nombre: string
@@ -2211,6 +2213,7 @@ export type ResumenRecordatorio = {
   plantilla: PlantillaEnvio | null
   filtros: FiltrosClientes
   programado_at: string
+  recurrencia?: RecurrenciaRecordatorio
   estado: EstadoRecordatorio
   total: number
   id_envio: number | null
@@ -2224,6 +2227,7 @@ export type ResumenRecordatorio = {
 
 export type DatosRecordatorio = DatosEnvio & {
   programado_at: string
+  recurrencia?: RecurrenciaRecordatorio
   id_cita?: number | null
   contexto?: Record<string, string> | null
 }

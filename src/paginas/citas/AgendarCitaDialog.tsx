@@ -51,7 +51,10 @@ export function AgendarCitaDialog({
   const [inicio, setInicio] = useState(mananaDiez)
   const [notas, setNotas] = useState('')
   const [avisar, setAvisar] = useState(true)
-  const [minutos, setMinutos] = useState('60')
+  const [minutos, setMinutos] = useState('30')
+  const [mensajeAviso, setMensajeAviso] = useState(
+    'Hola {{nombre}}, te recordamos tu cita "{{titulo_cita}}" el {{fecha_cita}} a las {{hora_cita}}.',
+  )
   const [modo, setModo] = useState<ModoEnvio>(ventanaAbierta ? 'texto' : 'plantilla')
   const [idPlantilla, setIdPlantilla] = useState('')
   const [variables, setVariables] = useState<string[]>([])
@@ -98,7 +101,7 @@ export function AgendarCitaDialog({
   const avisoListo =
     !avisar ||
     (modoAviso === 'texto'
-      ? true
+      ? mensajeAviso.trim() !== ''
       : Boolean(plantilla) && valores.every((v) => v.trim() !== ''))
 
   const guardar = useMutation({
@@ -109,13 +112,12 @@ export function AgendarCitaDialog({
         titulo: titulo.trim() || 'Cita',
         notas: notas.trim() || undefined,
         inicio_at: inicio,
-        avisar_antes_minutos: avisar ? Math.max(5, Number(minutos) || 60) : 0,
+        avisar_antes_minutos: avisar ? Math.max(1, Number(minutos) || 1) : 0,
         ...(avisar
           ? modoAviso === 'texto'
             ? {
                 aviso_modo: 'texto' as const,
-                aviso_mensaje:
-                  'Hola {{nombre}}, te recordamos tu cita "{{titulo_cita}}" el {{fecha_cita}} a las {{hora_cita}}.',
+                aviso_mensaje: mensajeAviso.trim(),
               }
             : {
                 aviso_modo: 'plantilla' as const,
@@ -145,7 +147,8 @@ export function AgendarCitaDialog({
       setInicio(mananaDiez())
       setNotas('')
       setAvisar(true)
-      setMinutos('60')
+      setMinutos('30')
+      setMensajeAviso('Hola {{nombre}}, te recordamos tu cita "{{titulo_cita}}" el {{fecha_cita}} a las {{hora_cita}}.')
       setIdPlantilla('')
       setVariables([])
     },
@@ -218,17 +221,18 @@ export function AgendarCitaDialog({
               <div className="mt-3 space-y-3 pl-7">
                 <div className="grid gap-1.5">
                   <Label htmlFor="cita-minutos" className="text-xs text-muted-foreground">
-                    Minutos de anticipación {resumenAviso ? `· ${resumenAviso}` : ''}
+                    Minutos antes de la cita {resumenAviso ? `· ${resumenAviso}` : ''}
                   </Label>
                   <Input
                     id="cita-minutos"
                     type="number"
-                    min={5}
-                    step={5}
+                    min={1}
+                    step={1}
                     value={minutos}
                     onChange={(e) => setMinutos(e.target.value)}
                     className="h-9 rounded-lg"
                   />
+                  <p className="text-[11px] text-muted-foreground">Si pones 1, sale exactamente 1 minuto antes.</p>
                 </div>
 
                 {!ventanaAbierta ? (
@@ -257,6 +261,31 @@ export function AgendarCitaDialog({
                     </button>
                   </div>
                 )}
+
+                {modoAviso === 'texto' ? (
+                  <div className="grid gap-1.5">
+                    <Label className="text-xs text-muted-foreground">Mensaje personalizado</Label>
+                    <div className="flex flex-wrap gap-1">
+                      {['{{nombre}}', '{{fecha_cita}}', '{{hora_cita}}', '{{titulo_cita}}'].map((token) => (
+                        <button
+                          key={token}
+                          type="button"
+                          className="rounded-md border bg-background px-2 py-0.5 text-[11px] hover:border-[#008069]"
+                          onClick={() => setMensajeAviso((m) => `${m}${m.endsWith(' ') || m === '' ? '' : ' '}${token}`)}
+                        >
+                          {token}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      value={mensajeAviso}
+                      maxLength={4000}
+                      rows={4}
+                      onChange={(e) => setMensajeAviso(e.target.value)}
+                      className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    />
+                  </div>
+                ) : null}
 
                 {modoAviso === 'plantilla' && (
                   <div className="space-y-2">

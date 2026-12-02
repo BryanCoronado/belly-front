@@ -40,7 +40,7 @@ export function Recordatorios() {
     <div className="space-y-8">
       <CabeceraPagina
         titulo="Recordatorios"
-        descripcion="Programa avisos masivos (etiquetas/etapa) o a un cliente. Si quieres mandar ya, usa Envíos."
+        descripcion="Avisos una vez, todos los días o cada semana. Masivos o a un cliente. Para mandar ya, usa Envíos."
         acciones={
           <Button size="lg" className="h-10 rounded-xl bg-[#008069] hover:bg-[#017561]" onClick={() => navegar('/recordatorios/nuevo')}>
             <Plus />
@@ -63,6 +63,7 @@ export function Recordatorios() {
                 <p className="truncate text-xs text-muted-foreground">
                   {fila.modo === 'texto' ? 'Texto libre' : `Plantilla ${fila.plantilla?.name ?? ''}`} · {fila.total}{' '}
                   {fila.total === 1 ? 'cliente' : 'clientes'}
+                  {fila.recurrencia === 'diario' ? ' · diario' : fila.recurrencia === 'semanal' ? ' · semanal' : ''}
                   {fila.creador ? ` · ${fila.creador}` : ''}
                 </p>
               </div>

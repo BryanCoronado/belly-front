@@ -8,6 +8,7 @@ import {
   leerPlantillasRecordatorio,
   type FiltrosClientes,
   type ModoEnvio,
+  type RecurrenciaRecordatorio,
 } from '@/api'
 import { Campo } from '@/components/Campo'
 import { Button } from '@/components/ui/button'
@@ -62,6 +63,7 @@ export function NuevoRecordatorio() {
   const [variables, setVariables] = useState<string[]>([])
   const [nombre, setNombre] = useState(nombrePorDefecto)
   const [cuando, setCuando] = useState(enUnaHora)
+  const [recurrencia, setRecurrencia] = useState<RecurrenciaRecordatorio>('una_vez')
   const [confirmando, setConfirmando] = useState(false)
   const areaTexto = useRef<HTMLTextAreaElement>(null)
 
@@ -118,6 +120,7 @@ export function NuevoRecordatorio() {
         modo,
         filtros,
         programado_at: new Date(cuando).toISOString(),
+        recurrencia,
         ...(modo === 'texto'
           ? { mensaje: mensaje.trim() }
           : {
@@ -259,12 +262,43 @@ export function NuevoRecordatorio() {
 
           {paso === 'cuando' ? (
             <div className="space-y-6">
-              <Pregunta ayuda="A esa hora se arma el envío con quienes cumplan el filtro en ese momento.">
+              <Pregunta ayuda="Una vez, todos los días o cada semana a la misma hora. La audiencia se recalcula en cada salida.">
                 ¿Cuándo sale?
               </Pregunta>
               <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-                <Campo etiqueta="Fecha y hora" type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} />
+                <Campo etiqueta="Primera salida" type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} />
                 <Campo etiqueta="Nombre interno" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={120} />
+              </div>
+              <div className="grid max-w-xl gap-2">
+                <p className="text-xs font-medium text-[#667781]">Repetición</p>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'una_vez', etiqueta: 'Una vez' },
+                      { id: 'diario', etiqueta: 'Todos los días' },
+                      { id: 'semanal', etiqueta: 'Cada semana' },
+                    ] as const
+                  ).map((op) => (
+                    <button
+                      key={op.id}
+                      type="button"
+                      onClick={() => setRecurrencia(op.id)}
+                      className={`rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+                        recurrencia === op.id
+                          ? 'border-[#008069] bg-[#e7f8f2] text-[#008069]'
+                          : 'border-[#e9edef] text-[#111b21] hover:border-[#d1d7db]'
+                      }`}
+                    >
+                      {op.etiqueta}
+                    </button>
+                  ))}
+                </div>
+                {recurrencia !== 'una_vez' ? (
+                  <p className="text-xs text-[#8696a0]">
+                    Después de cada envío se programa solo la siguiente salida (
+                    {recurrencia === 'diario' ? 'mañana' : 'en 7 días'} a la misma hora).
+                  </p>
+                ) : null}
               </div>
               <BarraAcciones
                 atras={{ etiqueta: 'Mensaje', alClick: () => setPaso('mensaje') }}
@@ -305,7 +339,12 @@ export function NuevoRecordatorio() {
               Programar para {destinatarios} {destinatarios === 1 ? 'cliente' : 'clientes'}
             </DialogTitle>
             <DialogDescription>
-              Sale el {fechaRecordatorio(cuando ? new Date(cuando).toISOString() : null)}
+              {recurrencia === 'diario'
+                ? 'Todos los días desde '
+                : recurrencia === 'semanal'
+                  ? 'Cada semana desde '
+                  : 'Sale el '}
+              {fechaRecordatorio(cuando ? new Date(cuando).toISOString() : null)}
               {resumenFiltros.length ? ` · ${resumenFiltros.join(', ')}` : ''}. Puedes cancelarlo mientras esté pendiente.
             </DialogDescription>
           </DialogHeader>

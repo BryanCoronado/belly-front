@@ -10,6 +10,12 @@ export const ESTADO_RECORDATORIO: Record<EstadoRecordatorio, { etiqueta: string;
   fallido: { etiqueta: 'Falló', clase: 'bg-rose-50 text-rose-800' },
 }
 
+export const ETIQUETA_RECURRENCIA = {
+  una_vez: 'Una vez',
+  diario: 'Diario',
+  semanal: 'Semanal',
+} as const
+
 export function fechaRecordatorio(valor: string | null | undefined): string {
   if (!valor) return '—'
   const fecha = new Date(valor.includes('T') ? valor : valor.replace(' ', 'T'))
