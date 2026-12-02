@@ -27,6 +27,9 @@ import { ImportarClientes } from '@/paginas/clientes/ImportarClientes'
 import { DetalleEnvio } from '@/paginas/envios/DetalleEnvio'
 import { Envios } from '@/paginas/envios/Envios'
 import { NuevoEnvio } from '@/paginas/envios/NuevoEnvio'
+import { Citas } from '@/paginas/citas/Citas'
+import { NuevoRecordatorio } from '@/paginas/recordatorios/NuevoRecordatorio'
+import { Recordatorios } from '@/paginas/recordatorios/Recordatorios'
 import { EmpresasOperador } from '@/paginas/operador/EmpresasOperador'
 import { InicioOperador } from '@/paginas/operador/InicioOperador'
 import { PagosOperador } from '@/paginas/operador/PagosOperador'
@@ -74,6 +77,9 @@ export default function App() {
             <Route path="/envios" element={<Envios />} />
             <Route path="/envios/nuevo" element={<NuevoEnvio />} />
             <Route path="/envios/:id" element={<DetalleEnvio />} />
+            <Route path="/recordatorios" element={<Recordatorios />} />
+            <Route path="/recordatorios/nuevo" element={<NuevoRecordatorio />} />
+            <Route path="/citas" element={<Citas />} />
           </Route>
           <Route path="/conversaciones/chat" element={<Navigate to="/chats" replace />} />
           <Route path="/conversaciones/chat/mis_conversaciones" element={<Navigate to="/chats" replace />} />

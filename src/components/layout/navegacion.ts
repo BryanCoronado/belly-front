@@ -1,7 +1,9 @@
 import {
+  AlarmClock,
   BookImage,
   Bot,
   Boxes,
+  CalendarDays,
   CircleUserRound,
   Eye,
   FolderKanban,
@@ -48,6 +50,8 @@ const ICONOS: Record<string, IconoNav> = {
   bot: Bot,
   sparkles: Bot,
   send: Send,
+  clock: AlarmClock,
+  calendar: CalendarDays,
   wallet: Wallet,
 }
 
@@ -73,7 +77,9 @@ const TONO_RUTA: Record<string, string> = {
   '/conversaciones/chat/mis_clientes': 'bg-amber-100 text-amber-700',
   '/clientes': 'bg-amber-100 text-amber-700',
   '/lista-negra': 'bg-rose-100 text-rose-700',
+  '/citas': 'bg-sky-100 text-sky-700',
   '/envios': 'bg-lime-100 text-lime-700',
+  '/recordatorios': 'bg-amber-100 text-amber-700',
   '/asesores': 'bg-teal-100 text-teal-700',
   '/automatizacion': 'bg-violet-100 text-violet-700',
   '/agente-ia': 'bg-zinc-100 text-zinc-700',
@@ -149,7 +155,9 @@ export const NAVEGACION: GrupoNavegacion[] = [
           { titulo: 'Lista negra', ruta: '/lista-negra', icono: ShieldBan, tono: TONO_RUTA['/lista-negra'] },
         ],
       },
+      { titulo: 'Citas', ruta: '/citas', icono: CalendarDays, tono: TONO_RUTA['/citas'] },
       { titulo: 'Envíos masivos', ruta: '/envios', icono: Send, tono: TONO_RUTA['/envios'] },
+      { titulo: 'Recordatorios', ruta: '/recordatorios', icono: AlarmClock, tono: TONO_RUTA['/recordatorios'] },
       { titulo: 'Asesores', ruta: '/asesores', icono: Headset, tono: TONO_RUTA['/asesores'] },
       { titulo: 'Respuestas automáticas', ruta: '/automatizacion', icono: Bot, tono: TONO_RUTA['/automatizacion'] },
       { titulo: 'Asistente IA', ruta: '/agente-ia', icono: Bot, tono: TONO_RUTA['/agente-ia'] },

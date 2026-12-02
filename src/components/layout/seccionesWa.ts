@@ -1,7 +1,9 @@
 import {
+  AlarmClock,
   BookImage,
   Bot,
   Boxes,
+  CalendarDays,
   CircleUserRound,
   FolderKanban,
   Headset,
@@ -120,7 +122,11 @@ export const SECCIONES_WA: SeccionWa[] = [
     titulo: 'Difusión',
     icono: IconoDifusion,
     zona: 'herramientas',
-    entradas: [{ titulo: 'Envíos masivos', descripcion: 'Campañas con plantillas', ruta: '/envios', icono: Send }],
+    entradas: [
+      { titulo: 'Citas', descripcion: 'Agenda del cliente y avisos previos', ruta: '/citas', icono: CalendarDays },
+      { titulo: 'Envíos masivos', descripcion: 'Campañas con plantillas', ruta: '/envios', icono: Send },
+      { titulo: 'Recordatorios', descripcion: 'Avisos por etiqueta y fecha', ruta: '/recordatorios', icono: AlarmClock },
+    ],
   },
   {
     id: 'panel',

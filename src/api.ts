@@ -334,6 +334,7 @@ export type ConversacionChat = {
   mensajes_no_leidos: number
   texto_ultimo_mensaje: string | null
   ultimo_mensaje_fecha: string | null
+  updated_at?: string | null
   ultimo_mensaje_contesta: 'cliente' | 'usuario' | 'bot' | null
   /** 1 inicial · 2 enviado · 3 entregado · 4 leído · 5 error */
   ultimo_mensaje_id_estado?: number | null
@@ -1028,6 +1029,7 @@ export type TipoPaso =
   | 'asesor'
   | 'fin'
   | 'espera'
+  | 'programado'
   | 'ubicacion'
   | 'temperatura'
   | 'dividir'
@@ -1091,6 +1093,11 @@ export type MensajeBot =
   | { tipo: 'ubicacion'; latitud: number; longitud: number; nombre: string; direccion: string }
   | { tipo: 'pausa'; segundos: number }
   | { tipo: 'espera'; segundos: number }
+  | {
+      tipo: 'recordatorio'
+      mensajes: MensajeBot[]
+      plantilla: { template_id: string; template_name: string; language: string; parameters: string[] } | null
+    }
   | { tipo: 'botones'; texto: string; botones: { id: string; titulo: string }[] }
   | { tipo: 'lista'; texto: string; boton: string; opciones: { id: string; titulo: string; descripcion: string }[] }
   | { tipo: 'asignar'; modo: 'mantener' | 'elegir'; asesor_id: number }
@@ -1882,9 +1889,12 @@ export type ColumnaEmbudo = EtapaEmbudo & { total: number; clientes: ClienteCrm[
 
 export type FiltrosClientes = {
   q?: string
+  /** Uno o varios clientes concretos (p. ej. aviso de una cita). */
+  id_cliente?: number | number[] | null
   id_etapa?: number | null
   id_tipo?: number | null
-  id_etiqueta?: number | null
+  /** Una etiqueta o varias (AND: debe tener todas). */
+  id_etiqueta?: number | number[] | null
   ventana?: '' | 'abierta' | 'cerrada'
   /** Solo los clientes que atiende o atendió esa persona. */
   id_asesor?: number | null
@@ -1908,9 +1918,18 @@ function parametrosFiltros(filtros: FiltrosClientes): URLSearchParams {
   if (filtros.q?.trim()) parametros.set('q', filtros.q.trim())
   if (filtros.id_etapa) parametros.set('id_etapa', String(filtros.id_etapa))
   if (filtros.id_tipo !== undefined && filtros.id_tipo !== null) parametros.set('id_tipo', String(filtros.id_tipo))
-  if (filtros.id_etiqueta) parametros.set('id_etiqueta', String(filtros.id_etiqueta))
+  if (Array.isArray(filtros.id_etiqueta) && filtros.id_etiqueta.length) {
+    parametros.set('id_etiqueta', filtros.id_etiqueta.join(','))
+  } else if (typeof filtros.id_etiqueta === 'number' && filtros.id_etiqueta > 0) {
+    parametros.set('id_etiqueta', String(filtros.id_etiqueta))
+  }
   if (filtros.ventana) parametros.set('ventana', filtros.ventana)
   if (filtros.id_asesor) parametros.set('id_asesor', String(filtros.id_asesor))
+  if (Array.isArray(filtros.id_cliente) && filtros.id_cliente.length) {
+    parametros.set('id_cliente', filtros.id_cliente.join(','))
+  } else if (typeof filtros.id_cliente === 'number' && filtros.id_cliente > 0) {
+    parametros.set('id_cliente', String(filtros.id_cliente))
+  }
   return parametros
 }
 
@@ -2121,7 +2140,22 @@ export type DestinatarioEnvio = {
 
 export type DetalleEnvio = ResumenEnvio & { destinatarios: DestinatarioEnvio[] }
 
-export type AudienciaEnvio = { total: number; en_ventana: number; fuera_ventana: number; bloqueados: number }
+export type ClienteAudiencia = {
+  id: number
+  nombre: string
+  telefono: string | null
+  id_etapa: number | null
+}
+
+export type AudienciaEnvio = {
+  total: number
+  en_ventana: number
+  fuera_ventana: number
+  bloqueados: number
+  /** Muestra de a quién llegaría (según el modo, si se envió). */
+  clientes?: ClienteAudiencia[]
+  muestra?: number
+}
 
 export type DatosEnvio = {
   nombre: string
@@ -2141,8 +2175,12 @@ export async function leerEnvio(id: number): Promise<DetalleEnvio> {
   return datos.data as DetalleEnvio
 }
 
-export async function leerAudienciaEnvio(filtros: FiltrosClientes): Promise<AudienciaEnvio> {
-  const datos = await solicitar(`${RUTA_ENVIOS}/audiencia`, { method: 'POST', cuerpo: { filtros }, conToken: true })
+export async function leerAudienciaEnvio(filtros: FiltrosClientes, modo?: ModoEnvio): Promise<AudienciaEnvio> {
+  const datos = await solicitar(`${RUTA_ENVIOS}/audiencia`, {
+    method: 'POST',
+    cuerpo: { filtros, ...(modo ? { modo } : {}) },
+    conToken: true,
+  })
   return datos.data as AudienciaEnvio
 }
 
@@ -2159,6 +2197,143 @@ export async function crearEnvio(envio: DatosEnvio): Promise<DetalleEnvio> {
 export async function cancelarEnvio(id: number): Promise<DetalleEnvio> {
   const datos = await solicitar(`${RUTA_ENVIOS}/${id}/cancelar`, { method: 'PUT', conToken: true })
   return datos.data as DetalleEnvio
+}
+
+const RUTA_RECORDATORIOS = '/v1/recordatorios'
+
+export type EstadoRecordatorio = 'programado' | 'enviando' | 'terminado' | 'cancelado' | 'fallido'
+
+export type ResumenRecordatorio = {
+  id: number
+  nombre: string
+  modo: ModoEnvio
+  mensaje: string | null
+  plantilla: PlantillaEnvio | null
+  filtros: FiltrosClientes
+  programado_at: string
+  estado: EstadoRecordatorio
+  total: number
+  id_envio: number | null
+  id_cita?: number | null
+  contexto?: Record<string, string> | null
+  detalle: string | null
+  creador: string | null
+  creado: string | null
+  terminado: string | null
+}
+
+export type DatosRecordatorio = DatosEnvio & {
+  programado_at: string
+  id_cita?: number | null
+  contexto?: Record<string, string> | null
+}
+
+const RUTA_CITAS = '/v1/citas'
+
+export type EstadoCita = 'programada' | 'confirmada' | 'cancelada' | 'cumplida' | 'no_asistio'
+
+export type ResumenCita = {
+  id: number
+  id_cliente: number
+  id_conversacion: number | null
+  titulo: string
+  notas: string | null
+  inicio_at: string
+  fin_at: string | null
+  estado: EstadoCita
+  id_recordatorio: number | null
+  cliente_nombre: string | null
+  cliente_telefono: string | null
+  creador: string | null
+  creado: string | null
+  /** Si la cita se guardó pero el aviso de WhatsApp no. */
+  aviso_error?: string
+}
+
+export type DatosCita = {
+  id_cliente?: number
+  id_conversacion?: number | null
+  titulo: string
+  notas?: string
+  inicio_at: string
+  fin_at?: string | null
+  avisar_antes_minutos?: number
+  aviso_modo?: ModoEnvio
+  aviso_mensaje?: string
+  aviso_plantilla?: PlantillaEnvio | null
+}
+
+export async function leerPlantillasCita(): Promise<PlantillaWhatsapp[]> {
+  const datos = await solicitar(`${RUTA_CITAS}/plantillas`, { method: 'GET', conToken: true })
+  return (datos.data as PlantillaWhatsapp[] | undefined) ?? []
+}
+
+export async function leerCitas(filtros: {
+  id_cliente?: number
+  id_conversacion?: number
+  desde?: string
+  hasta?: string
+} = {}): Promise<ResumenCita[]> {
+  const parametros = new URLSearchParams()
+  if (filtros.id_cliente) parametros.set('id_cliente', String(filtros.id_cliente))
+  if (filtros.id_conversacion) parametros.set('id_conversacion', String(filtros.id_conversacion))
+  if (filtros.desde) parametros.set('desde', filtros.desde)
+  if (filtros.hasta) parametros.set('hasta', filtros.hasta)
+  const cola = parametros.toString()
+  const datos = await solicitar(`${RUTA_CITAS}${cola ? `?${cola}` : ''}`, { method: 'GET', conToken: true })
+  return (datos.data as ResumenCita[] | undefined) ?? []
+}
+
+export async function crearCita(datos: DatosCita): Promise<ResumenCita> {
+  const respuesta = await solicitar(RUTA_CITAS, { method: 'POST', cuerpo: datos, conToken: true })
+  return respuesta.data as ResumenCita
+}
+
+export async function cancelarCita(id: number): Promise<ResumenCita> {
+  const datos = await solicitar(`${RUTA_CITAS}/${id}/cancelar`, { method: 'PUT', conToken: true })
+  return datos.data as ResumenCita
+}
+
+export async function actualizarCita(
+  id: number,
+  cambios: Partial<Pick<DatosCita, 'titulo' | 'notas' | 'inicio_at' | 'fin_at'> & { estado: EstadoCita }>,
+): Promise<ResumenCita> {
+  const datos = await solicitar(`${RUTA_CITAS}/${id}`, { method: 'PUT', cuerpo: cambios, conToken: true })
+  return datos.data as ResumenCita
+}
+
+export async function leerRecordatorios(): Promise<ResumenRecordatorio[]> {
+  const datos = await solicitar(RUTA_RECORDATORIOS, { method: 'GET', conToken: true })
+  return (datos.data as ResumenRecordatorio[] | undefined) ?? []
+}
+
+export async function leerRecordatorio(id: number): Promise<ResumenRecordatorio> {
+  const datos = await solicitar(`${RUTA_RECORDATORIOS}/${id}`, { method: 'GET', conToken: true })
+  return datos.data as ResumenRecordatorio
+}
+
+export async function leerAudienciaRecordatorio(filtros: FiltrosClientes, modo?: ModoEnvio): Promise<AudienciaEnvio> {
+  const datos = await solicitar(`${RUTA_RECORDATORIOS}/audiencia`, {
+    method: 'POST',
+    cuerpo: { filtros, ...(modo ? { modo } : {}) },
+    conToken: true,
+  })
+  return datos.data as AudienciaEnvio
+}
+
+export async function leerPlantillasRecordatorio(): Promise<PlantillaWhatsapp[]> {
+  const datos = await solicitar(`${RUTA_RECORDATORIOS}/plantillas`, { method: 'GET', conToken: true })
+  return (datos.data as PlantillaWhatsapp[] | undefined) ?? []
+}
+
+export async function crearRecordatorio(datos: DatosRecordatorio): Promise<ResumenRecordatorio> {
+  const respuesta = await solicitar(RUTA_RECORDATORIOS, { method: 'POST', cuerpo: datos, conToken: true })
+  return respuesta.data as ResumenRecordatorio
+}
+
+export async function cancelarRecordatorio(id: number): Promise<ResumenRecordatorio> {
+  const datos = await solicitar(`${RUTA_RECORDATORIOS}/${id}/cancelar`, { method: 'PUT', conToken: true })
+  return datos.data as ResumenRecordatorio
 }
 
 type Opciones = {

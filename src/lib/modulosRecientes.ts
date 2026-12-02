@@ -15,6 +15,7 @@ export function rutaDeModulo(pathname: string): string {
   const limpia = pathname.split('?')[0].replace(/\/+$/, '') || '/'
   if (/^\/automatizacion\/\d+/.test(limpia)) return '/automatizacion'
   if (/^\/envios\/.+/.test(limpia)) return '/envios'
+  if (/^\/recordatorios\/.+/.test(limpia)) return '/recordatorios'
   return limpia
 }
 

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, MessageSquareText, Plus, Send } from 'lucide-react'
+import { Plus, Send } from 'lucide-react'
 import { leerEnvios, type ResumenEnvio } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
@@ -17,30 +17,17 @@ export function Envios() {
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <CabeceraPagina
         titulo="Envíos masivos"
-        descripcion="Escribe a muchos clientes a la vez por WhatsApp, filtrando por etapa, tipo o etiqueta."
+        descripcion="Escribe ahora a un grupo de clientes. Plantilla Meta si la ventana de 24 h está cerrada; texto libre si te escribieron hoy."
         acciones={
-          <Button size="lg" className="h-10 w-full sm:w-auto" onClick={() => navegar('/envios/nuevo')}>
+          <Button size="lg" className="h-10 rounded-xl bg-[#008069] hover:bg-[#017561]" onClick={() => navegar('/envios/nuevo')}>
             <Plus />
             Nuevo envío
           </Button>
         }
       />
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Regla
-          icono={MessageSquareText}
-          titulo="Texto libre"
-          texto="Solo llega a quien te escribió en las últimas 24 horas. Es la regla de WhatsApp para mensajes sin plantilla."
-        />
-        <Regla
-          icono={FileText}
-          titulo="Plantilla aprobada"
-          texto="Llega a cualquiera de tus clientes, aunque hayan pasado días. Sirve para retomar o empezar la conversación."
-        />
-      </div>
 
       <TablaResponsiva<ResumenEnvio>
         filas={consulta.data}
@@ -80,20 +67,15 @@ export function Envios() {
             Ver detalle
           </Button>
         )}
-        vacio={{ icono: Send, titulo: 'Aún no hiciste envíos', texto: 'Crea el primero con «Nuevo envío».' }}
+        vacio={{ icono: Send, titulo: 'Todavía no hay envíos', texto: 'Arma el primero: gente → mensaje → enviar.' }}
       />
-    </div>
-  )
-}
 
-function Regla({ icono: Icono, titulo, texto }: { icono: typeof Send; titulo: string; texto: string }) {
-  return (
-    <div className="flex gap-3 superficie p-4">
-      <Icono className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-      <div className="space-y-1">
-        <p className="text-sm font-medium">{titulo}</p>
-        <p className="text-sm text-muted-foreground">{texto}</p>
-      </div>
+      <p className="text-sm text-[#667781]">
+        ¿Prefieres que salga solo a una hora?{' '}
+        <Link to="/recordatorios/nuevo" className="font-medium text-[#008069] underline-offset-2 hover:underline">
+          Programar un recordatorio
+        </Link>
+      </p>
     </div>
   )
 }

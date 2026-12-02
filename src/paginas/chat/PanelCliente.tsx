@@ -1,34 +1,50 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Bell,
+  CalendarDays,
   Check,
   Clock3,
   Copy,
+  FileText,
+  Images,
   LoaderCircle,
   Mail,
   MapPin,
   MessagesSquare,
-  NotebookPen,
-  PencilLine,
+  Pencil,
+  Phone,
+  Search,
   ShoppingBag,
   UserRound,
+  Video,
   X,
 } from 'lucide-react'
 import {
   actualizarClienteCrm,
+  cancelarCita,
+  leerCitas,
   leerFichaCliente,
   leerPedidosCatalogo,
   type AjustesCrm,
   type CambiosCliente,
   type FichaCliente,
 } from '@/api'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { AgendarCitaDialog } from '../citas/AgendarCitaDialog'
+import { CLAVE_CITAS, fechaCita } from '../citas/estados'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { avisoError } from '@/lib/avisos'
+import { Switch } from '@/components/ui/switch'
+import { avisoError, avisoInfo } from '@/lib/avisos'
+import { urlMedia } from '@/lib/media'
 import { cn } from '@/lib/utils'
+import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
 import { CLAVE_CRM, haceCuanto } from '../clientes/crm'
-import { iniciales, leerFecha } from './formato'
+import { AvatarWa } from './iconosWa'
+import { leerFecha } from './formato'
+import type { MensajeChat } from '@/api'
 
 const VENTANA_MS = 24 * 60 * 60 * 1000
 
@@ -46,18 +62,21 @@ const ESTADOS_PEDIDO: Record<string, { texto: string; clase: string }> = {
 
 type Props = {
   idCliente: number
+  idConversacion?: number
   ajustes: AjustesCrm | undefined
   ultimoMensajeCliente: string | null
+  mensajes?: MensajeChat[]
   abierto: boolean
   alCerrar: () => void
   alEditarFicha: () => void
+  alBuscar?: () => void
 }
 
 /** Datos del cliente estilo WhatsApp: drawer derecho (también en desktop). */
 export function PanelCliente(props: Props) {
   return (
     <Sheet open={props.abierto} onOpenChange={(abrir) => (abrir ? null : props.alCerrar())}>
-      <SheetContent className="chat-wa w-full gap-0 border-l border-[var(--wa-borde)] bg-[var(--wa-panel)] p-0 sm:max-w-md" showCloseButton={false}>
+      <SheetContent className="chat-wa w-full gap-0 border-l border-[var(--wa-borde)] bg-white p-0 sm:max-w-md dark:bg-[#111b21]" showCloseButton={false}>
         <SheetTitle className="sr-only">Datos del cliente</SheetTitle>
         <SheetDescription className="sr-only">Etapa, etiquetas, notas y pedidos del cliente.</SheetDescription>
         <ContenidoPanel {...props} />
@@ -66,7 +85,16 @@ export function PanelCliente(props: Props) {
   )
 }
 
-function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, alEditarFicha }: Props) {
+function ContenidoPanel({
+  idCliente,
+  idConversacion,
+  ajustes,
+  ultimoMensajeCliente,
+  mensajes = [],
+  alCerrar,
+  alEditarFicha,
+  alBuscar,
+}: Props) {
   const consultas = useQueryClient()
   const clave = [...CLAVE_CRM, 'ficha', idCliente]
   const ficha = useQuery({ queryKey: clave, queryFn: () => leerFichaCliente(idCliente) })
@@ -75,6 +103,20 @@ function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, al
     queryFn: () => leerPedidosCatalogo(idCliente),
     retry: false,
     staleTime: 30_000,
+  })
+  const citas = useQuery({
+    queryKey: [...CLAVE_CITAS, 'cliente', idCliente],
+    queryFn: () => leerCitas({ id_cliente: idCliente }),
+    staleTime: 15_000,
+  })
+  const [agendando, setAgendando] = useState(false)
+
+  const cancelarCitaMut = useMutation({
+    mutationFn: (id: number) => cancelarCita(id),
+    onSuccess: () => {
+      consultas.invalidateQueries({ queryKey: CLAVE_CITAS })
+    },
+    onError: (error) => avisoError(error, 'No se pudo cancelar la cita'),
   })
 
   const guardar = useMutation({
@@ -108,18 +150,38 @@ function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, al
 
   const datos = ficha.data
   const nombre = datos?.nombre || datos?.telefono || 'Cliente'
+  const telefono = datos?.telefono ? `+${String(datos.telefono).replace(/^\+/, '')}` : ''
+  const [silenciado, setSilenciado] = useState(() => (idConversacion ? chatSilenciado(idConversacion) : false))
+  useEffect(() => {
+    setSilenciado(idConversacion ? chatSilenciado(idConversacion) : false)
+  }, [idConversacion])
+
+  function silenciar() {
+    if (!idConversacion) return
+    const queda = alternarSilencio(idConversacion)
+    setSilenciado(queda)
+    avisoInfo(queda ? 'Notificaciones silenciadas' : 'Notificaciones activadas')
+  }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--wa-borde)] px-4 py-3">
-        <p className="text-[15px] font-medium">Datos del cliente</p>
+    <div className="flex h-full min-h-0 flex-col bg-white dark:bg-[#111b21]">
+      <div className="flex h-14 items-center gap-3 px-3">
         <button
           type="button"
           onClick={alCerrar}
-          className="flex size-8 items-center justify-center rounded-full text-[var(--wa-muted)] hover:bg-black/5"
-          aria-label="Cerrar panel"
+          className="flex size-10 items-center justify-center rounded-full text-[var(--wa-icono)] hover:bg-black/[0.06]"
+          aria-label="Cerrar"
         >
-          <X className="size-4" />
+          <X className="size-6" strokeWidth={1.6} />
+        </button>
+        <p className="flex-1 text-[16px] text-[var(--wa-texto)]">Info. del contacto</p>
+        <button
+          type="button"
+          onClick={alEditarFicha}
+          className="flex size-10 items-center justify-center rounded-full text-[var(--wa-icono)] hover:bg-black/[0.06]"
+          aria-label="Editar contacto"
+        >
+          <Pencil className="size-5" strokeWidth={1.6} />
         </button>
       </div>
 
@@ -131,33 +193,88 @@ function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, al
           <Skeleton className="h-28 w-full rounded-xl" />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-          <section className="rounded-xl bg-white p-4 text-center shadow-sm">
-            <Avatar className="mx-auto size-16">
-              <AvatarFallback className="bg-[#dfe5e7] text-lg font-medium text-[#54656f] dark:bg-[#2a3942] dark:text-[#aebac1]">
-                {iniciales(nombre)}
-              </AvatarFallback>
-            </Avatar>
-            <p className="mt-2 truncate text-base font-semibold">{nombre}</p>
-            {datos.telefono ? <Telefono numero={datos.telefono} /> : null}
-            <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px]">
-              <span className="rounded-full bg-[var(--wa-panel)] px-2 py-0.5 text-[var(--wa-muted)]">{ORIGEN[datos.origen] ?? 'WhatsApp'}</span>
-              {datos.creado ? (
-                <span className="rounded-full bg-[var(--wa-panel)] px-2 py-0.5 text-[var(--wa-muted)]">
-                  Cliente desde {fechaCorta(datos.creado)}
-                </span>
-              ) : null}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <section className="px-6 pt-2 pb-5 text-center">
+            <AvatarWa nombre={nombre} className="mx-auto size-32" />
+            <p className="mt-3 truncate text-[22px] font-normal text-[var(--wa-texto)]">{nombre}</p>
+            {telefono ? <Telefono numero={telefono} /> : null}
+            <div className="mt-5 flex justify-center gap-6 sm:gap-8">
+              <AccionRedonda
+                icono={<Phone className="size-5" />}
+                texto="Llamar"
+                onClick={() => telefono && window.open(`tel:${telefono}`)}
+              />
+              <AccionRedonda icono={<CalendarDays className="size-5" />} texto="Cita" onClick={() => setAgendando(true)} />
+              <AccionRedonda icono={<Search className="size-5" />} texto="Buscar" onClick={() => alBuscar?.()} />
             </div>
-            <button
-              type="button"
-              onClick={alEditarFicha}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--wa-borde)] px-3 py-1 text-xs font-medium text-[var(--wa-texto)] hover:bg-black/5"
-            >
-              <PencilLine className="size-3.5" />
-              Editar ficha
-            </button>
           </section>
 
+          <AgendarCitaDialog
+            abierto={agendando}
+            alCerrar={() => setAgendando(false)}
+            idCliente={idCliente}
+            idConversacion={idConversacion}
+            nombreCliente={nombre}
+            ventanaAbierta={ventanaClienteAbierta(ultimoMensajeCliente ?? datos.ultimo_mensaje_cliente)}
+          />
+
+          {(citas.data?.length ?? 0) > 0 ? (
+            <div className="border-t border-[#f0f2f5] px-6 py-4 dark:border-[#222d34]">
+              <p className="mb-2 text-[13px] font-medium text-[var(--wa-muted)]">Citas</p>
+              <ul className="space-y-2">
+                {citas.data
+                  ?.filter((c) => c.estado === 'programada' || c.estado === 'confirmada')
+                  .slice(0, 5)
+                  .map((cita) => (
+                    <li key={cita.id} className="flex items-start gap-3 rounded-xl border border-[#e9edef] bg-[#f6f5f4] px-3 py-2.5 dark:border-[#222d34] dark:bg-[#202c33]">
+                      <CalendarDays className="mt-0.5 size-4 shrink-0 text-[var(--wa-icono)]" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14px] font-medium text-[var(--wa-texto)]">{cita.titulo}</p>
+                        <p className="text-[12px] text-[var(--wa-muted)] tabular-nums">{fechaCita(cita.inicio_at)}</p>
+                        {cita.id_recordatorio ? (
+                          <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">Con aviso programado</p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        className="text-[12px] text-rose-600 hover:underline"
+                        disabled={cancelarCitaMut.isPending}
+                        onClick={() => cancelarCitaMut.mutate(cita.id)}
+                      >
+                        Cancelar
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <Notas key={datos.id} inicial={datos.notas ?? ''} alGuardar={(notas) => guardar.mutateAsync({ notas })} />
+
+          <Medios mensajes={mensajes} />
+
+          <Ubicacion mensajes={mensajes} />
+
+          {idConversacion ? (
+            <div
+              role="button"
+              tabIndex={0}
+              className="flex w-full items-center gap-4 border-t border-[#f0f2f5] px-6 py-4 text-left dark:border-[#222d34]"
+              onClick={() => silenciar()}
+              onKeyDown={(evento) => {
+                if (evento.key === 'Enter' || evento.key === ' ') {
+                  evento.preventDefault()
+                  silenciar()
+                }
+              }}
+            >
+              <Bell className="size-5 text-[var(--wa-icono)]" />
+              <span className="flex-1 text-[16px] text-[var(--wa-texto)]">Silenciar notificaciones</span>
+              <Switch checked={silenciado} className="pointer-events-none" />
+            </div>
+          ) : null}
+
+          <div className="space-y-3 bg-[var(--wa-panel)] p-3">
           <VentanaWhatsapp ultimoMensaje={ultimoMensajeCliente ?? datos.ultimo_mensaje_cliente} />
 
           {ajustes?.etapas.length ? (
@@ -232,15 +349,15 @@ function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, al
             </Tarjeta>
           ) : null}
 
-          <Notas key={datos.id} inicial={datos.notas ?? ''} alGuardar={(notas) => guardar.mutateAsync({ notas })} />
-
-          <Tarjeta titulo="Contacto">
-            <ul className="grid gap-2 text-[13px]">
-              <Dato icono={<Mail className="size-3.5" />} valor={datos.correo} vacio="Sin correo" />
-              <Dato icono={<MapPin className="size-3.5" />} valor={datos.distrito} vacio="Sin ubicación" />
-              <Dato icono={<UserRound className="size-3.5" />} valor={datos.asesor_nombre} vacio="Sin responsable" />
-            </ul>
-          </Tarjeta>
+          {datos.correo || datos.distrito || datos.asesor_nombre ? (
+            <Tarjeta titulo="Contacto">
+              <ul className="grid gap-2 text-[13px]">
+                {datos.correo ? <Dato icono={<Mail className="size-3.5" />} valor={datos.correo} /> : null}
+                {datos.distrito ? <Dato icono={<MapPin className="size-3.5" />} valor={datos.distrito} /> : null}
+                {datos.asesor_nombre ? <Dato icono={<UserRound className="size-3.5" />} valor={datos.asesor_nombre} /> : null}
+              </ul>
+            </Tarjeta>
+          ) : null}
 
           {pedidos.data?.length ? (
             <Tarjeta titulo="Pedidos" icono={<ShoppingBag className="size-3.5" />} extra={`${pedidos.data.length}`}>
@@ -277,7 +394,7 @@ function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, al
           {datos.conversaciones.length ? (
             <Tarjeta titulo="Historial" icono={<MessagesSquare className="size-3.5" />} extra={`${datos.conversaciones.length}`}>
               <ol className="relative grid gap-3 border-l border-[var(--wa-borde)] pl-4">
-                {datos.conversaciones.slice(0, 6).map((conversacion) => {
+                {datos.conversaciones.map((conversacion) => {
                   const estado = ESTADOS_CHAT[conversacion.id_estado] ?? { texto: '—', color: '#94a3b8' }
                   return (
                     <li key={conversacion.id} className="relative">
@@ -285,27 +402,23 @@ function ContenidoPanel({ idCliente, ajustes, ultimoMensajeCliente, alCerrar, al
                         className="absolute top-1.5 -left-[1.3rem] size-2.5 rounded-full ring-2 ring-white"
                         style={{ backgroundColor: estado.color }}
                       />
-                      <p className="text-[13px] font-medium">{estado.texto}</p>
-                      <p className="text-xs text-[var(--wa-muted)]">
-                        {conversacion.asesor_nombre || 'Sin asesor'} · {haceCuanto(conversacion.updated_at ?? conversacion.created_at).toLowerCase()}
-                      </p>
+                      <Link to={`/chats?c=${conversacion.id}`} onClick={alCerrar} className="block rounded-md hover:bg-black/[0.04]">
+                        <p className="text-[13px] font-medium">{estado.texto}</p>
+                        <p className="text-xs text-[var(--wa-muted)]">
+                          {conversacion.asesor_nombre || 'Sin asesor'} · {haceCuanto(conversacion.updated_at ?? conversacion.created_at).toLowerCase()}
+                        </p>
+                      </Link>
                     </li>
                   )
                 })}
               </ol>
             </Tarjeta>
           ) : null}
+          </div>
         </div>
       )}
     </div>
   )
-}
-
-const ORIGEN: Record<string, string> = {
-  whatsapp: 'Llegó por WhatsApp',
-  catalogo: 'Llegó por el catálogo',
-  manual: 'Creado a mano',
-  importado: 'Importado',
 }
 
 function Tarjeta({ titulo, icono, extra, children }: { titulo: string; icono?: ReactNode; extra?: string; children: ReactNode }) {
@@ -339,11 +452,11 @@ function Pastilla({ color, activa, onClick, children }: { color: string; activa:
   )
 }
 
-function Dato({ icono, valor, vacio }: { icono: ReactNode; valor: string | null; vacio: string }) {
+function Dato({ icono, valor }: { icono: ReactNode; valor: string }) {
   return (
     <li className="flex items-center gap-2">
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--wa-panel)] text-[var(--wa-muted)]">{icono}</span>
-      <span className={cn('min-w-0 truncate', !valor && 'text-[var(--wa-muted)]')}>{valor || vacio}</span>
+      <span className="min-w-0 truncate">{valor}</span>
     </li>
   )
 }
@@ -370,6 +483,12 @@ function Telefono({ numero }: { numero: string }) {
       {copiado ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
     </button>
   )
+}
+
+function ventanaClienteAbierta(ultimoMensaje: string | null | undefined): boolean {
+  const fecha = leerFecha(ultimoMensaje ?? null)
+  if (!fecha) return false
+  return Date.now() - fecha.getTime() < VENTANA_MS
 }
 
 function VentanaWhatsapp({ ultimoMensaje }: { ultimoMensaje: string | null }) {
@@ -419,6 +538,7 @@ function VentanaWhatsapp({ ultimoMensaje }: { ultimoMensaje: string | null }) {
 
 function Notas({ inicial, alGuardar }: { inicial: string; alGuardar: (notas: string) => Promise<unknown> }) {
   const [texto, setTexto] = useState(inicial)
+  const [editando, setEditando] = useState(false)
   const [estado, setEstado] = useState<'quieto' | 'guardando' | 'guardado'>('quieto')
   const ultimo = useRef(inicial)
 
@@ -437,34 +557,228 @@ function Notas({ inicial, alGuardar }: { inicial: string; alGuardar: (notas: str
   }
 
   return (
-    <Tarjeta titulo="Notas internas" icono={<NotebookPen className="size-3.5" />}>
-      <textarea
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-        onBlur={guardar}
-        maxLength={5000}
-        rows={3}
-        placeholder="Solo lo ve tu equipo. Ej.: prefiere entregas por la tarde."
-        className="w-full resize-none rounded-lg border border-[var(--wa-borde)] bg-[var(--wa-panel)]/50 px-2.5 py-2 text-[13px] outline-none placeholder:text-[var(--wa-muted)] focus:border-[var(--wa-verde)]"
-      />
-      <p className="mt-1 flex h-4 items-center gap-1 text-[11px] text-[var(--wa-muted)]">
-        {estado === 'guardando' ? (
-          <>
-            <LoaderCircle className="size-3 animate-spin" /> Guardando…
-          </>
-        ) : estado === 'guardado' ? (
-          <>
-            <Check className="size-3 text-emerald-600" /> Guardado
-          </>
-        ) : (
-          'Se guarda al salir del campo'
-        )}
-      </p>
-    </Tarjeta>
+    <div className="border-t border-[#f0f2f5] px-6 py-4 dark:border-[#222d34]">
+      {editando ? (
+        <textarea
+          autoFocus
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onBlur={() => {
+            void guardar()
+            setEditando(false)
+          }}
+          maxLength={5000}
+          rows={3}
+          placeholder="Añade notas sobre tu cliente"
+          className="w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-[var(--wa-muted)]"
+        />
+      ) : (
+        <button type="button" onClick={() => window.setTimeout(() => setEditando(true), 0)} className="flex w-full items-start gap-3 text-left">
+          <span className={cn('min-w-0 flex-1 text-[15px] whitespace-pre-wrap', !texto.trim() && 'text-[var(--wa-muted)]')}>
+            {texto.trim() || 'Añade notas sobre tu cliente'}
+          </span>
+          <Pencil className="mt-0.5 size-4 shrink-0 text-[var(--wa-icono)]" />
+        </button>
+      )}
+      {estado !== 'quieto' ? (
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--wa-muted)]">
+          {estado === 'guardando' ? (
+            <>
+              <LoaderCircle className="size-3 animate-spin" /> Guardando…
+            </>
+          ) : (
+            <>
+              <Check className="size-3 text-emerald-600" /> Guardado
+            </>
+          )}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
-function fechaCorta(valor: string) {
-  const fecha = leerFecha(valor)
-  return fecha ? fecha.toLocaleDateString('es', { month: 'short', year: 'numeric' }) : '—'
+function AccionRedonda({ icono, texto, onClick }: { icono: ReactNode; texto: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-16 flex-col items-center gap-1.5 text-[var(--wa-icono)]">
+      <span className="flex size-11 items-center justify-center rounded-full bg-[#f6f5f4] dark:bg-[#202c33]">{icono}</span>
+      <span className="text-[12px] text-[var(--wa-muted)]">{texto}</span>
+    </button>
+  )
+}
+
+function esVisual(tipo: string | null) {
+  return tipo === 'image' || tipo === 'sticker' || tipo === 'video'
+}
+
+function Ubicacion({ mensajes }: { mensajes: MensajeChat[] }) {
+  const ultima = [...mensajes].reverse().find((mensaje) => mensaje.media_type === 'location' && mensaje.media_url)
+  if (!ultima?.media_url) return null
+  const texto = (ultima.mensaje ?? '')
+    .replace(/^Ubicación recibida:?\s*/i, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .trim()
+  return (
+    <a
+      href={ultima.media_url}
+      target="_blank"
+      rel="noreferrer"
+      className="flex items-center gap-4 border-t border-[#f0f2f5] px-6 py-4 text-[15px] text-[var(--wa-texto)] hover:bg-black/[0.03] dark:border-[#222d34]"
+    >
+      <MapPin className="size-5 shrink-0 text-[var(--wa-icono)]" />
+      <span className="min-w-0 flex-1 truncate">{texto || 'Ubicación compartida'}</span>
+    </a>
+  )
+}
+
+function enlacesDelChat(mensajes: MensajeChat[]): string[] {
+  const vistos = new Set<string>()
+  const salida: string[] = []
+  for (const mensaje of mensajes) {
+    const propio = urlMedia(mensaje.media_url)
+    for (const coincidencia of (mensaje.mensaje ?? '').matchAll(/https?:\/\/[^\s<>"']+/g)) {
+      const url = coincidencia[0].replace(/[),.;!?]+$/g, '')
+      if (!url || url === propio || url === mensaje.media_url || vistos.has(url)) continue
+      vistos.add(url)
+      salida.push(url)
+    }
+  }
+  return salida
+}
+
+function Medios({ mensajes }: { mensajes: MensajeChat[] }) {
+  const [abierto, setAbierto] = useState(false)
+  const [grande, setGrande] = useState<{ url: string; tipo: string | null } | null>(null)
+  const archivos = mensajes.filter((m) => m.media_url && m.media_type && m.media_type !== 'location')
+  const enlaces = enlacesDelChat(mensajes)
+  const total = archivos.length + enlaces.length
+  const recientes = [...archivos].reverse().slice(0, 6)
+  const visuales = archivos.filter((m) => esVisual(m.media_type))
+  const documentos = archivos.filter((m) => !esVisual(m.media_type))
+
+  return (
+    <section className="mx-4 mb-1 overflow-hidden rounded-xl bg-[#f6f5f4] dark:bg-[#202c33]">
+      <button type="button" onClick={() => setAbierto((valor) => !valor)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left">
+        <Images className="size-5 text-[var(--wa-icono)]" />
+        <span className="flex-1 text-[15px] text-[var(--wa-texto)]">Archivos, enlaces y documentos</span>
+        <span className="text-[15px] text-[var(--wa-muted)]">{total}</span>
+      </button>
+      {recientes.length ? (
+        <div className="flex gap-1.5 overflow-x-auto px-3 pb-3">
+          {recientes.map((mensaje) => (
+            <Miniatura
+              key={mensaje.id}
+              mensaje={mensaje}
+              onClick={() => {
+                const url = urlMedia(mensaje.media_url)
+                if (esVisual(mensaje.media_type)) setGrande({ url, tipo: mensaje.media_type })
+                else window.open(url, '_blank', 'noopener')
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {abierto ? (
+        <div className="border-t border-black/5 px-3 py-3 dark:border-white/10">
+          {total === 0 ? (
+            <p className="py-6 text-center text-sm text-[var(--wa-muted)]">Todavía no hay archivos en este chat</p>
+          ) : (
+            <div className="grid gap-3">
+              {visuales.length ? (
+                <div className="grid grid-cols-3 gap-1">
+                  {visuales.map((mensaje) => (
+                    <Miniatura
+                      key={mensaje.id}
+                      mensaje={mensaje}
+                      grande
+                      onClick={() => setGrande({ url: urlMedia(mensaje.media_url), tipo: mensaje.media_type })}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {documentos.length ? (
+                <ul className="grid gap-1">
+                  {documentos.map((mensaje) => (
+                    <li key={mensaje.id}>
+                      <a
+                        href={urlMedia(mensaje.media_url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] hover:bg-black/5"
+                      >
+                        <FileText className="size-4 shrink-0 text-[var(--wa-icono)]" />
+                        <span className="min-w-0 flex-1 truncate">{nombreArchivo(mensaje.media_url, mensaje.media_type)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {enlaces.length ? (
+                <ul className="grid gap-1">
+                  {enlaces.map((enlace, indice) => (
+                    <li key={`${enlace}-${indice}`}>
+                      <a href={enlace} target="_blank" rel="noreferrer" className="block truncate rounded-lg px-2 py-1.5 text-[13px] text-[#027eb5] hover:bg-black/5">
+                        {enlace}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : null}
+      {grande
+        ? createPortal(
+            <button
+              type="button"
+              className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-6"
+              onClick={() => setGrande(null)}
+              aria-label="Cerrar archivo"
+            >
+              {grande.tipo === 'video' ? (
+                <video src={grande.url} controls autoPlay className="max-h-full max-w-full rounded-lg" onClick={(evento) => evento.stopPropagation()} />
+              ) : (
+                <img src={grande.url} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
+              )}
+            </button>,
+            document.body,
+          )
+        : null}
+    </section>
+  )
+}
+
+function Miniatura({ mensaje, onClick, grande = false }: { mensaje: MensajeChat; onClick: () => void; grande?: boolean }) {
+  const url = urlMedia(mensaje.media_url)
+  const clase = grande ? 'aspect-square w-full' : 'size-24 shrink-0'
+  if (mensaje.media_type === 'video') {
+    return (
+      <button type="button" onClick={onClick} className={cn('relative overflow-hidden rounded-md bg-black/80', clase)}>
+        <video src={url} muted className="size-full object-cover" />
+        <Video className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-white" />
+      </button>
+    )
+  }
+  if (mensaje.media_type === 'image' || mensaje.media_type === 'sticker') {
+    return (
+      <button type="button" onClick={onClick} className={cn('overflow-hidden rounded-md bg-black/5', clase)}>
+        <img src={url} alt="" className="size-full object-cover" />
+      </button>
+    )
+  }
+  return (
+    <button type="button" onClick={onClick} className={cn('flex flex-col items-center justify-center gap-1 rounded-md bg-white text-[11px] text-[var(--wa-muted)] dark:bg-[#111b21]', clase)}>
+      <FileText className="size-5" />
+      <span className="max-w-full truncate px-1">{nombreArchivo(mensaje.media_url, mensaje.media_type)}</span>
+    </button>
+  )
+}
+
+function nombreArchivo(url: string | null, tipo: string | null) {
+  const limpio = (url ?? '').split('?')[0]
+  const nombre = limpio.split('/').pop()
+  if (nombre && nombre.includes('.')) return decodeURIComponent(nombre)
+  if (tipo === 'audio') return 'Audio'
+  if (tipo === 'document') return 'Documento'
+  return 'Archivo'
 }
