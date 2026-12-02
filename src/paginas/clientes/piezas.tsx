@@ -88,12 +88,15 @@ export function BarraFiltros({
   ajustes,
   sinEtapa = false,
   sinBusqueda = false,
+  multiEtiquetas = false,
 }: {
   filtros: FiltrosClientes
   alCambiar: (filtros: FiltrosClientes) => void
   ajustes: AjustesCrm | undefined
   sinEtapa?: boolean
   sinBusqueda?: boolean
+  /** Varias etiquetas a la vez (AND: el cliente debe tener todas). */
+  multiEtiquetas?: boolean
 }) {
   const [texto, setTexto] = useState(filtros.q ?? '')
 
@@ -104,68 +107,115 @@ export function BarraFiltros({
   }, [texto, filtros, alCambiar])
 
   const numero = (valor: string) => (valor === '' ? null : Number(valor))
+  const etiquetasElegidas = Array.isArray(filtros.id_etiqueta)
+    ? filtros.id_etiqueta
+    : typeof filtros.id_etiqueta === 'number' && filtros.id_etiqueta > 0
+      ? [filtros.id_etiqueta]
+      : []
+
+  function alternarEtiqueta(id: number) {
+    const set = new Set(etiquetasElegidas)
+    if (set.has(id)) set.delete(id)
+    else set.add(id)
+    const lista = [...set]
+    alCambiar({ ...filtros, id_etiqueta: lista.length ? lista : null })
+  }
 
   return (
-    <div className={cn('grid gap-2 sm:grid-cols-2', sinBusqueda ? 'lg:grid-cols-4' : 'lg:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]')}>
-      {sinBusqueda ? null : (
-        <label className="relative sm:col-span-2 lg:col-span-1">
-          <span className="sr-only">Buscar</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre, teléfono o correo" className="h-10 pl-9" />
-        </label>
-      )}
-      {sinEtapa ? null : (
+    <div className="space-y-3">
+      <div className={cn('grid gap-2 sm:grid-cols-2', sinBusqueda ? (multiEtiquetas ? 'lg:grid-cols-3' : 'lg:grid-cols-4') : 'lg:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]')}>
+        {sinBusqueda ? null : (
+          <label className="relative sm:col-span-2 lg:col-span-1">
+            <span className="sr-only">Buscar</span>
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre, teléfono o correo" className="h-10 pl-9" />
+          </label>
+        )}
+        {sinEtapa ? null : (
+          <select
+            aria-label="Etapa"
+            className={CLASE_SELECT}
+            value={filtros.id_etapa ?? ''}
+            onChange={(e) => alCambiar({ ...filtros, id_etapa: numero(e.target.value) })}
+          >
+            <option value="">Todas las etapas</option>
+            {ajustes?.etapas.map((etapa) => (
+              <option key={etapa.id} value={etapa.id}>
+                {etapa.nombre}
+              </option>
+            ))}
+          </select>
+        )}
         <select
-          aria-label="Etapa"
+          aria-label="Tipo de cliente"
           className={CLASE_SELECT}
-          value={filtros.id_etapa ?? ''}
-          onChange={(e) => alCambiar({ ...filtros, id_etapa: numero(e.target.value) })}
+          value={filtros.id_tipo ?? ''}
+          onChange={(e) => alCambiar({ ...filtros, id_tipo: numero(e.target.value) })}
         >
-          <option value="">Todas las etapas</option>
-          {ajustes?.etapas.map((etapa) => (
-            <option key={etapa.id} value={etapa.id}>
-              {etapa.nombre}
+          <option value="">Todos los tipos</option>
+          {ajustes?.tipos.map((tipo) => (
+            <option key={tipo.id} value={tipo.id}>
+              {tipo.nombre}
             </option>
           ))}
+          <option value="0">Sin tipo</option>
         </select>
-      )}
-      <select
-        aria-label="Tipo de cliente"
-        className={CLASE_SELECT}
-        value={filtros.id_tipo ?? ''}
-        onChange={(e) => alCambiar({ ...filtros, id_tipo: numero(e.target.value) })}
-      >
-        <option value="">Todos los tipos</option>
-        {ajustes?.tipos.map((tipo) => (
-          <option key={tipo.id} value={tipo.id}>
-            {tipo.nombre}
-          </option>
-        ))}
-        <option value="0">Sin tipo</option>
-      </select>
-      <select
-        aria-label="Etiqueta"
-        className={CLASE_SELECT}
-        value={filtros.id_etiqueta ?? ''}
-        onChange={(e) => alCambiar({ ...filtros, id_etiqueta: numero(e.target.value) })}
-      >
-        <option value="">Todas las etiquetas</option>
-        {ajustes?.etiquetas.map((etiqueta) => (
-          <option key={etiqueta.id} value={etiqueta.id}>
-            {etiqueta.nombre}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Último mensaje"
-        className={CLASE_SELECT}
-        value={filtros.ventana ?? ''}
-        onChange={(e) => alCambiar({ ...filtros, ventana: e.target.value as FiltrosClientes['ventana'] })}
-      >
-        <option value="">Cualquier fecha</option>
-        <option value="abierta">Escribió en las últimas 24 h</option>
-        <option value="cerrada">Hace más de 24 h</option>
-      </select>
+        {multiEtiquetas ? null : (
+          <select
+            aria-label="Etiqueta"
+            className={CLASE_SELECT}
+            value={typeof filtros.id_etiqueta === 'number' ? filtros.id_etiqueta : ''}
+            onChange={(e) => alCambiar({ ...filtros, id_etiqueta: numero(e.target.value) })}
+          >
+            <option value="">Todas las etiquetas</option>
+            {ajustes?.etiquetas.map((etiqueta) => (
+              <option key={etiqueta.id} value={etiqueta.id}>
+                {etiqueta.nombre}
+              </option>
+            ))}
+          </select>
+        )}
+        <select
+          aria-label="Último mensaje"
+          className={CLASE_SELECT}
+          value={filtros.ventana ?? ''}
+          onChange={(e) => alCambiar({ ...filtros, ventana: e.target.value as FiltrosClientes['ventana'] })}
+        >
+          <option value="">Cualquier fecha</option>
+          <option value="abierta">Escribió en las últimas 24 h</option>
+          <option value="cerrada">Hace más de 24 h</option>
+        </select>
+      </div>
+      {multiEtiquetas ? (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Etiquetas (puedes combinar varias: el cliente debe tener <b>todas</b> las que marques)
+          </p>
+          {ajustes?.etiquetas.length ? (
+            <div className="flex flex-wrap gap-2">
+              {ajustes.etiquetas.map((etiqueta) => {
+                const activa = etiquetasElegidas.includes(etiqueta.id)
+                return (
+                  <button
+                    key={etiqueta.id}
+                    type="button"
+                    onClick={() => alternarEtiqueta(etiqueta.id)}
+                    className={cn(
+                      'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                      activa ? 'border-foreground/40 bg-foreground text-background' : 'hover:bg-muted',
+                    )}
+                    style={activa || !etiqueta.color ? undefined : { borderColor: etiqueta.color, color: etiqueta.color }}
+                  >
+                    {etiqueta.nombre}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Aún no hay etiquetas. Créalas en Ajustes de clientes.</p>
+          )}
+        </div>
+      ) : null}
     </div>
   )
 }

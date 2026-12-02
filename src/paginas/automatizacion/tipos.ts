@@ -1,4 +1,5 @@
 ﻿import {
+  AlarmClock,
   Clock,
   Flag,
   GitBranch,
@@ -86,7 +87,7 @@ export const META: Record<TipoPaso, MetaPaso> = {
   },
   pregunta: {
     titulo: 'Pedir un dato',
-    descripcion: 'Pregunta algo y guarda la respuesta',
+    descripcion: 'Pregunta y guarda la respuesta',
     icono: MessageCircleQuestion,
     color: '#f59e0b',
     cabecera: 'bg-amber-500 text-white',
@@ -94,7 +95,7 @@ export const META: Record<TipoPaso, MetaPaso> = {
   },
   formulario: {
     titulo: 'Formulario',
-    descripcion: 'Pide varios datos en un solo mensaje',
+    descripcion: 'Varios datos en un solo mensaje',
     icono: ClipboardList,
     color: '#ea580c',
     cabecera: 'bg-orange-600 text-white',
@@ -102,7 +103,7 @@ export const META: Record<TipoPaso, MetaPaso> = {
   },
   condicion: {
     titulo: 'Decisión',
-    descripcion: 'Sigue un camino u otro según un dato',
+    descripcion: 'Un camino u otro según un dato',
     icono: GitBranch,
     color: '#f43f5e',
     cabecera: 'bg-rose-500 text-white',
@@ -110,7 +111,7 @@ export const META: Record<TipoPaso, MetaPaso> = {
   },
   horario: {
     titulo: '¿Hay turno ahora?',
-    descripcion: 'Usa los turnos de Asesores → Grupos',
+    descripcion: 'Usa los turnos de Asesores',
     icono: Clock,
     color: '#14b8a6',
     cabecera: 'bg-teal-500 text-white',
@@ -131,6 +132,14 @@ export const META: Record<TipoPaso, MetaPaso> = {
     color: '#06b6d4',
     cabecera: 'bg-cyan-500 text-white',
     suave: 'bg-cyan-100 text-cyan-700',
+  },
+  programado: {
+    titulo: 'Recordatorio',
+    descripcion: 'A una hora fija o después de X tiempo',
+    icono: AlarmClock,
+    color: '#db2777',
+    cabecera: 'bg-pink-600 text-white',
+    suave: 'bg-pink-100 text-pink-700',
   },
   ubicacion: {
     titulo: 'Ubicación',
@@ -157,8 +166,8 @@ export const META: Record<TipoPaso, MetaPaso> = {
     suave: 'bg-red-100 text-red-700',
   },
   dividir: {
-    titulo: 'Dividir en dos caminos',
-    descripcion: 'Prueba A/B: reparte a los clientes al azar',
+    titulo: 'Dividir en dos',
+    descripcion: 'Prueba A/B: reparte clientes al azar',
     icono: Shuffle,
     color: '#a855f7',
     cabecera: 'bg-purple-500 text-white',
@@ -176,7 +185,7 @@ export const META: Record<TipoPaso, MetaPaso> = {
 
 /** Cómo se agrupan los pasos en la barra lateral del editor. */
 export const GRUPOS_PASOS: { titulo: string; pasos: TipoPaso[] }[] = [
-  { titulo: 'Enviar', pasos: ['mensaje', 'catalogo', 'ubicacion'] },
+  { titulo: 'Enviar', pasos: ['mensaje', 'catalogo', 'ubicacion', 'programado'] },
   { titulo: 'Preguntar', pasos: ['botones', 'lista', 'pregunta', 'formulario'] },
   { titulo: 'Lógica', pasos: ['condicion', 'horario', 'espera', 'variable', 'dividir'] },
   { titulo: 'Contacto', pasos: ['temperatura'] },
@@ -186,7 +195,7 @@ export const GRUPOS_PASOS: { titulo: string; pasos: TipoPaso[] }[] = [
 /** En Ahorro: primero lo barato, lo que gasta más abajo. */
 export const GRUPOS_PASOS_AHORRO: { titulo: string; pasos: TipoPaso[] }[] = [
   { titulo: 'Barato (1 mensaje)', pasos: ['formulario', 'botones', 'lista', 'asesor'] },
-  { titulo: 'También sirve', pasos: ['mensaje', 'catalogo', 'fin', 'ubicacion'] },
+  { titulo: 'También sirve', pasos: ['mensaje', 'catalogo', 'programado', 'fin', 'ubicacion'] },
   { titulo: 'Gasta más (1 por campo)', pasos: ['pregunta'] },
   { titulo: 'Lógica', pasos: ['condicion', 'horario', 'espera', 'variable', 'dividir'] },
   { titulo: 'Contacto', pasos: ['temperatura'] },
@@ -199,6 +208,7 @@ export const PASOS_AGREGABLES: TipoPaso[] = [
   'mensaje',
   'catalogo',
   'ubicacion',
+  'programado',
   'botones',
   'lista',
   'pregunta',
@@ -289,7 +299,22 @@ export function datosIniciales(tipo: TipoPaso): DatosPaso {
     case 'catalogo':
       return { modo: 'producto', texto: '', media: 'ninguno', url: '', id_producto: 0, id_familia: 0, pausa: 0 }
     case 'espera':
-      return { cantidad: 1, unidad: 'horas' }
+      return { cuando: 'despues', cantidad: 1, unidad: 'horas', hora: '09:00' }
+    case 'programado':
+      return {
+        cuando: 'a_la_hora',
+        cantidad: 1,
+        unidad: 'horas',
+        hora: '09:00',
+        texto: '',
+        media: 'ninguno',
+        url: '',
+        nombre_archivo: '',
+        plantilla_id: '',
+        plantilla_name: '',
+        plantilla_language: 'es',
+        plantilla_params: [],
+      }
     case 'ubicacion':
       return { latitud: '', longitud: '', nombre: '', direccion: '', pausa: 0 }
     case 'botones':
@@ -400,6 +425,7 @@ export function salidasDe(tipo: TipoPaso, datos: DatosPaso): Salida[] {
     case 'catalogo':
     case 'variable':
     case 'espera':
+    case 'programado':
     case 'ubicacion':
     case 'temperatura':
       return [{ id: 'siguiente', etiqueta: '' }]
@@ -473,8 +499,18 @@ export function resumenPaso(tipo: TipoPaso, datos: DatosPaso): string {
       return texto(datos, 'texto') || 'Elige un producto…'
     }
     case 'espera': {
+      if (datos.cuando === 'a_la_hora') return `Espera hasta las ${texto(datos, 'hora') || '09:00'}`
       const unidad = UNIDADES_ESPERA.find((u) => u.valor === datos.unidad)?.etiqueta ?? 'segundos'
       return `Espera ${Number(datos.cantidad ?? 0)} ${unidad}`
+    }
+    case 'programado': {
+      const cuando =
+        datos.cuando === 'a_la_hora'
+          ? `A las ${texto(datos, 'hora') || '09:00'}`
+          : `En ${Number(datos.cantidad ?? 0)} ${UNIDADES_ESPERA.find((u) => u.valor === datos.unidad)?.etiqueta ?? 'horas'}`
+      const cuerpo =
+        texto(datos, 'texto') || (texto(datos, 'plantilla_name') ? `Plantilla ${texto(datos, 'plantilla_name')}` : 'Configura el mensaje…')
+      return `${cuando} · ${cuerpo}`
     }
     case 'ubicacion':
       return texto(datos, 'nombre') || texto(datos, 'direccion') || (texto(datos, 'latitud') ? 'Punto en el mapa' : 'Elige el lugar…')
@@ -509,7 +545,18 @@ export function resumenPaso(tipo: TipoPaso, datos: DatosPaso): string {
   }
 }
 
-export const PASOS_QUE_MANDAN: TipoPaso[] = ['mensaje', 'catalogo', 'botones', 'lista', 'pregunta', 'formulario', 'ubicacion', 'asesor', 'fin']
+export const PASOS_QUE_MANDAN: TipoPaso[] = [
+  'mensaje',
+  'catalogo',
+  'botones',
+  'lista',
+  'pregunta',
+  'formulario',
+  'ubicacion',
+  'asesor',
+  'fin',
+  'programado',
+]
 
 export function pasoCobraMensaje(tipo: TipoPaso): boolean {
   return PASOS_QUE_MANDAN.includes(tipo)
