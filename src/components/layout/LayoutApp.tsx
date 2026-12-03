@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Leaf } from 'lucide-react'
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { BotonTema } from '@/components/BotonTema'
 import { TransformacionModo } from '@/components/TransformacionModo'
 import { TransicionPagina } from '@/components/TransicionPagina'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { AvisoCuenta, CuentaPausada } from '@/components/layout/AvisoCuenta'
+import { PlanCerrado } from '@/components/layout/PlanCerrado'
 import { AvisoMeta } from '@/components/layout/AvisoMeta'
 import { LimitesPlan } from '@/components/layout/LimitesPlan'
 import { BandejaAvisos } from '@/components/layout/BandejaAvisos'
@@ -53,6 +55,9 @@ export function LayoutApp() {
   if (esOperador(sesion.usuario)) {
     return <Navigate to="/operador" replace />
   }
+  if (sesion.usuario.cuenta?.estado === 'vencida' && pathname !== '/cuenta' && pathname !== '/perfil') {
+    return esAdministrador(sesion.usuario) ? <Navigate to="/cuenta" replace /> : <CuentaPausada usuario={sesion.usuario} />
+  }
 
   if (esChatWhatsapp(pathname)) {
     return <LayoutChatInmersivo usuario={sesion.usuario} ruta={pathname} />
@@ -72,6 +77,7 @@ function LayoutChatInmersivo({ usuario, ruta }: PropsLayout) {
       <TransformacionModo />
       {movil ? null : <RailWhatsapp usuario={usuario} />}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--wa-lista)]">
+        <AvisoCuenta usuario={usuario} ruta={ruta} />
         <Contenido ruta={ruta} pantallaCompleta />
       </main>
     </div>
@@ -103,6 +109,7 @@ function LayoutEscritorio({ usuario, ruta }: PropsLayout) {
               <AccionesCabecera ahorro={ahorro} />
             </header>
           )}
+          {lab ? null : <AvisoCuenta usuario={usuario} ruta={ruta} />}
           {chatWa || lab ? null : <BannerAhorro ahorro={ahorro} usuario={usuario} />}
           {chatWa || lab ? null : (
             <div className="shrink-0">
@@ -135,6 +142,7 @@ function LayoutMovil({ usuario, ruta }: PropsLayout) {
             <AccionesCabecera ahorro={ahorro} />
           </header>
         )}
+        {ruta === '/catalogo/lab' ? null : <AvisoCuenta usuario={usuario} ruta={ruta} />}
         {inmersivo || pantallaCompleta ? null : <BannerAhorro ahorro={ahorro} usuario={usuario} />}
         {inmersivo || pantallaCompleta ? null : (
           <div className="shrink-0">
@@ -160,7 +168,7 @@ function Contenido({ ruta, pantallaCompleta }: { ruta: string; pantallaCompleta:
         suave={pantallaCompleta}
         className={cn('w-full min-w-0', pantallaCompleta && 'flex min-h-0 flex-1 flex-col')}
       >
-        <Outlet />
+        <PlanCerrado ruta={ruta} />
       </TransicionPagina>
     </div>
   )

@@ -7,7 +7,7 @@ import { useAvisos } from '@/hooks/use-avisos'
 import { avisoConversacion } from '@/lib/avisos'
 import { chatSilenciado, leerPrefsAviso, marcarAvisosLeidos, registrarAviso } from '@/lib/preferencias-aviso'
 import { pedirPermisoAvisos, tocarAviso } from '@/lib/sonido-aviso'
-import { esAdministrador, expulsarPorEmpresaPausada, leerSesion } from '@/sesion'
+import { esAdministrador, expulsarPorEmpresaPausada, leerSesion, sincronizarCuenta } from '@/sesion'
 
 type Aviso = {
   id_conversacion?: number
@@ -41,8 +41,11 @@ export function useTiempoReal() {
     queryKey: ['perfil'],
     queryFn: leerPerfil,
     staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
     enabled: Boolean(leerSesion()?.token),
   })
+  const cuenta = perfil.data?.cuenta
+  useEffect(() => sincronizarCuenta(cuenta), [cuenta])
   const idAvisoIa = useRef<number | null>(null)
   idAvisoIa.current = perfil.data?.empresa.id_aviso_ia ?? null
 

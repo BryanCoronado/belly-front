@@ -1,7 +1,10 @@
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+
+const entorno = loadEnv('development', import.meta.dirname, '')
+const API_LOCAL = (entorno.BELLY_API_URL || 'http://belly-api.test').replace(/\/$/, '')
 
 type TarjetaSeo = {
   titulo?: string
@@ -59,7 +62,7 @@ function seoTienda(): Plugin {
         const match = ruta.match(/^\/c\/([a-z0-9-]+)(?:\/p\/(\d+))?/i)
         if (!match) return html
         try {
-          const api = process.env.BELLY_API_URL || 'http://belly-api.test'
+          const api = API_LOCAL
           const consulta = `${api.replace(/\/$/, '')}/v1/publico/catalogo/${encodeURIComponent(match[1])}/seo${match[2] ? `?producto=${match[2]}` : ''}`
           const respuesta = await fetch(consulta)
           if (!respuesta.ok) return html
@@ -84,13 +87,13 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://belly-api.test',
+        target: API_LOCAL,
         changeOrigin: true,
         rewrite: (ruta) => ruta.replace(/^\/api/, ''),
       },
       // Fotos de productos, logos y media (mismo disco que writable/uploads).
       '/uploads': {
-        target: 'http://belly-api.test',
+        target: API_LOCAL,
         changeOrigin: true,
       },
       '/socket.io': {

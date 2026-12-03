@@ -4,13 +4,23 @@ import { Plus } from 'lucide-react'
 import { eliminarPlan, guardarPlan, listarPlanes, type PlanBelly } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Campo } from '@/components/Campo'
-import { Badge } from '@/components/ui/badge'
+import { TarjetaPlan } from '@/components/TarjetaPlan'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { avisoError, avisoExito } from '@/lib/avisos'
+import { PAISES_TELEFONO, paisPorCodigo } from '@/lib/paises'
+import { AdicionalesOperador } from './AdicionalesOperador'
 
 const CLAVE = ['operador-planes']
+const INCLUYE_BASE = [
+  'Tienda con banners, carrito y QR',
+  'Todo el equipo en la misma bandeja de WhatsApp',
+  'Citas y recordatorios para no perder clientes',
+  'Flujos que responden cuando tú no estás',
+  'Clientes ordenados, sin chats perdidos',
+]
+
 const VACIO: Partial<PlanBelly> = {
   nombre: '',
   clave: '',
@@ -25,16 +35,39 @@ const VACIO: Partial<PlanBelly> = {
   max_envios: 0,
   max_numeros: 1,
   incluye_agente_ia: false,
+  incluye: INCLUYE_BASE,
   activo: true,
 }
 
 export function PlanesOperador() {
   const cliente = useQueryClient()
-  const consulta = useQuery({ queryKey: CLAVE, queryFn: listarPlanes })
+  const [pais, setPais] = useState('51')
+  const consulta = useQuery({
+    queryKey: [...CLAVE, pais],
+    queryFn: () => listarPlanes(pais),
+    placeholderData: (anterior) => anterior,
+  })
   const [edicion, setEdicion] = useState<Partial<PlanBelly> | null>(null)
+  const [textoIncluye, setTextoIncluye] = useState('')
+
+  const abrir = (plan?: PlanBelly) => {
+    const base = plan ?? { ...VACIO }
+    setEdicion(base)
+    setTextoIncluye((base.incluye ?? INCLUYE_BASE).join('\n'))
+  }
 
   const guardar = useMutation({
-    mutationFn: () => guardarPlan(edicion ?? {}, edicion?.id),
+    mutationFn: () =>
+      guardarPlan(
+        {
+          ...edicion,
+          incluye: textoIncluye
+            .split('\n')
+            .map((linea) => linea.trim())
+            .filter((linea) => linea !== ''),
+        },
+        edicion?.id,
+      ),
     onSuccess: () => {
       avisoExito(edicion?.id ? 'Plan actualizado' : 'Plan creado')
       setEdicion(null)
@@ -59,56 +92,63 @@ export function PlanesOperador() {
     <div className="space-y-6">
       <CabeceraPagina
         titulo="Planes"
-        descripcion="Precios y cupos. 0 en un límite significa sin tope. Lo puedes cambiar cuando quieras."
+        descripcion={`Así lo ve quien se registra en ${paisPorCodigo(pais).nombre}. El precio que guardas sigue en soles.`}
         acciones={
-          <Button onClick={() => setEdicion({ ...VACIO })}>
-            <Plus />
-            Nuevo plan
-          </Button>
+          <>
+            <label className="grid gap-1 text-xs text-muted-foreground">
+              País
+              <select
+                className="h-9 min-w-44 rounded-md border bg-background px-2 text-sm text-foreground"
+                value={pais}
+                onChange={(evento) => setPais(evento.target.value)}
+              >
+                {PAISES_TELEFONO.map((item) => (
+                  <option key={item.codigo} value={item.codigo}>
+                    {item.bandera} {item.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button onClick={() => abrir()}>
+              <Plus />
+              Nuevo plan
+            </Button>
+          </>
         }
       />
+
+      {consulta.isFetching && !consulta.isPending ? (
+        <p className="text-xs text-muted-foreground">Actualizando precios…</p>
+      ) : null}
 
       {consulta.isPending ? (
         <p className="text-sm text-muted-foreground">Cargando planes…</p>
       ) : planes.length === 0 ? (
         <p className="superficie p-6 text-sm text-muted-foreground">Aún no hay planes. Crea el primero.</p>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {planes.map((plan) => (
-            <article key={plan.id} className="superficie flex flex-col gap-3 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-heading text-lg font-bold tracking-[-0.03em]">{plan.nombre}</p>
-                  <p className="text-xs text-muted-foreground">{plan.descripcion || plan.clave}</p>
-                </div>
-                {plan.activo ? <Badge variant="secondary">Activo</Badge> : <Badge variant="outline">Oculto</Badge>}
-              </div>
-              <p className="font-heading text-2xl font-bold tracking-[-0.04em]">
-                {precio(plan)}
-                <span className="text-sm font-medium text-muted-foreground"> / mes</span>
-              </p>
-              <ul className="grid gap-1 text-sm text-muted-foreground">
-                {(plan.incluye ?? ['Mi Catálogo: tienda web, banners, carrito y QR']).map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-                <li>{tope(plan.max_conversaciones)} conversaciones / mes</li>
-                <li>{tope(plan.max_equipos)} equipos · {tope(plan.max_personas_equipo)} pers. c/u</li>
-                <li>{tope(plan.max_personas)} personas en total</li>
-                <li>{tope(plan.max_flujos)} flujos · {tope(plan.max_envios)} envíos / mes</li>
-                <li>{tope(plan.max_numeros)} números WhatsApp</li>
-              </ul>
-              <div className="mt-auto flex gap-2 pt-1">
-                <Button size="sm" className="flex-1" variant="outline" onClick={() => setEdicion(plan)}>
-                  Editar
-                </Button>
-                <Button size="sm" variant="ghost" disabled={borrar.isPending} onClick={() => borrar.mutate(plan.id)}>
-                  Borrar
-                </Button>
-              </div>
-            </article>
+        <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {planes.map((plan, indice) => (
+            <TarjetaPlan
+              key={plan.id}
+              plan={plan}
+              indice={indice}
+              mostrarCupos
+              acciones={
+                <>
+                  <Button size="sm" className="flex-1" variant="outline" onClick={() => abrir(plan)}>
+                    Editar
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={borrar.isPending} onClick={() => borrar.mutate(plan.id)}>
+                    Borrar
+                  </Button>
+                </>
+              }
+            />
           ))}
         </div>
       )}
+
+      <AdicionalesOperador pais={pais} />
 
       <Dialog open={edicion !== null} onOpenChange={(abierto) => !abierto && setEdicion(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -127,8 +167,20 @@ export function PlanesOperador() {
               <Campo etiqueta="Descripción" value={edicion.descripcion ?? ''} onChange={(e) => setEdicion({ ...edicion, descripcion: e.target.value })} />
               <div className="grid grid-cols-2 gap-3">
                 <Campo etiqueta="Precio al mes" type="number" min={0} step="0.01" value={edicion.precio_mensual ?? 0} onChange={(e) => setEdicion({ ...edicion, precio_mensual: Number(e.target.value) })} />
-                <Campo etiqueta="Moneda" value={edicion.moneda ?? 'PEN'} onChange={(e) => setEdicion({ ...edicion, moneda: e.target.value })} />
+                <Campo etiqueta="Moneda base" value={edicion.moneda ?? 'PEN'} onChange={(e) => setEdicion({ ...edicion, moneda: e.target.value.toUpperCase() })} />
               </div>
+              <p className="text-xs text-muted-foreground">En Membresía cada empresa lo ve convertido a la moneda de su país.</p>
+              <label className="grid gap-2 text-sm">
+                Qué incluye
+                <textarea
+                  rows={7}
+                  value={textoIncluye}
+                  onChange={(e) => setTextoIncluye(e.target.value)}
+                  placeholder={'Citas\nRecordatorios'}
+                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+                <span className="text-xs text-muted-foreground">Una línea por cosa. Es texto libre: puedes sumar o quitar lo que quieras.</span>
+              </label>
               <p className="text-xs text-muted-foreground">Límites: pon 0 si no hay tope.</p>
               <div className="grid grid-cols-2 gap-3">
                 <Campo etiqueta="Conversaciones / mes" type="number" min={0} value={edicion.max_conversaciones ?? 0} onChange={(e) => setEdicion({ ...edicion, max_conversaciones: Number(e.target.value) })} />
@@ -163,13 +215,3 @@ export function PlanesOperador() {
   )
 }
 
-function precio(plan: PlanBelly) {
-  if (!plan.precio_mensual) {
-    return 'Gratis'
-  }
-  return `S/ ${plan.precio_mensual.toLocaleString('es-PE', { minimumFractionDigits: plan.precio_mensual % 1 ? 2 : 0 })}`
-}
-
-function tope(valor: number) {
-  return valor === 0 ? 'Ilimitado' : String(valor)
-}

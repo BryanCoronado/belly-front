@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Search, Smartphone } from 'lucide-react'
-import { asignarPlanEmpresa, cambiarEstadoEmpresa, listarEmpresasOperador, listarPlanes } from '@/api'
+import { asignarPlanEmpresa, cambiarEstadoEmpresa, listarEmpresasOperador, listarPlanes, type EmpresaOperador } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
 import { Badge } from '@/components/ui/badge'
@@ -15,7 +15,7 @@ export function EmpresasOperador() {
   const cliente = useQueryClient()
   const [busqueda, setBusqueda] = useState('')
   const consulta = useQuery({ queryKey: CLAVE, queryFn: listarEmpresasOperador })
-  const planes = useQuery({ queryKey: ['operador-planes'], queryFn: listarPlanes })
+  const planes = useQuery({ queryKey: ['operador-planes'], queryFn: () => listarPlanes() })
   const estado = useMutation({
     mutationFn: ({ id, activa }: { id: number; activa: boolean }) => cambiarEstadoEmpresa(id, activa),
     onSuccess: (_datos, { activa }) => {
@@ -93,19 +93,22 @@ export function EmpresasOperador() {
           {
             titulo: 'Plan',
             celda: (fila) => (
-              <select
-                className="h-9 max-w-[10rem] rounded-md border bg-background px-2 text-sm"
-                value={fila.id_plan || ''}
-                disabled={plan.isPending}
-                onChange={(evento) => plan.mutate({ id: fila.id, id_plan: Number(evento.target.value) })}
-              >
-                {(planes.data ?? []).filter((item) => item.activo || item.id === fila.id_plan).map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.nombre}
-                    {item.precio_mensual ? ` · S/${item.precio_mensual}` : ''}
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-1">
+                <select
+                  className="h-9 max-w-[10rem] rounded-md border bg-background px-2 text-sm"
+                  value={fila.id_plan || ''}
+                  disabled={plan.isPending}
+                  onChange={(evento) => plan.mutate({ id: fila.id, id_plan: Number(evento.target.value) })}
+                >
+                  {(planes.data ?? []).filter((item) => item.activo || item.id === fila.id_plan).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nombre}
+                      {item.precio_mensual ? ` · S/${item.precio_mensual}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {fila.propia ? null : <EstadoCuentaTexto fila={fila} />}
+              </div>
             ),
           },
           {
@@ -147,6 +150,21 @@ export function EmpresasOperador() {
       />
     </div>
   )
+}
+
+function EstadoCuentaTexto({ fila }: { fila: EmpresaOperador }) {
+  const cuenta = fila.cuenta
+  if (!cuenta) return null
+  if (cuenta.estado === 'prueba') {
+    return <p className="text-xs text-primary">Prueba · {cuenta.dias_restantes === 1 ? 'queda 1 día' : `quedan ${cuenta.dias_restantes} días`}</p>
+  }
+  if (cuenta.estado === 'por_pagar') {
+    return <p className="text-xs text-amber-700">Por pagar</p>
+  }
+  if (cuenta.estado === 'vencida') {
+    return <p className="text-xs font-medium text-rose-700">Pausada por pago</p>
+  }
+  return <p className="text-xs text-emerald-700">Al día</p>
 }
 
 function fechaCorta(valor: string | null) {

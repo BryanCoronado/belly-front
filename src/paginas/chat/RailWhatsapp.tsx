@@ -16,6 +16,7 @@ import { seccionDeRuta, seccionesVisibles, type SeccionWa } from '@/components/l
 import { useWhatsappConectado } from '@/hooks/use-whatsapp'
 import { cn } from '@/lib/utils'
 import { avisoInfo } from '@/lib/avisos'
+import { useModulosPlan } from '@/lib/modulosPlan'
 import { cerrarSesion, esAdministrador, nombreVisible, type UsuarioSesion } from '@/sesion'
 
 type Props = {
@@ -28,6 +29,7 @@ export function RailWhatsapp({ usuario, className }: Props) {
   const { pathname } = useLocation()
   const admin = esAdministrador(usuario)
   const nombre = nombreVisible(usuario)
+  const conDashboard = useModulosPlan()?.dashboard !== false
   const secciones = seccionesVisibles(rutasPermitidas(useGruposMenu(usuario)), admin)
   const activa = seccionDeRuta(secciones, pathname)
   const contadores = useQuery({ queryKey: ['chats-contadores'], queryFn: leerContadoresChat })
@@ -98,10 +100,12 @@ export function RailWhatsapp({ usuario, className }: Props) {
               </p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => navegar('/panel')}>
-              <LayoutDashboard />
-              Dashboard
-            </DropdownMenuItem>
+            {conDashboard ? (
+              <DropdownMenuItem onClick={() => navegar('/panel')}>
+                <LayoutDashboard />
+                Dashboard
+              </DropdownMenuItem>
+            ) : null}
             {admin ? (
               <DropdownMenuItem onClick={() => navegar('/cuenta')}>
                 <Settings />

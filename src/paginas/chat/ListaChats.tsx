@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { archivarChat, leerChats, leerContadoresChat, type BandejaChat, type ConversacionChat, type FiltrosChat } from '@/api'
 import { avisoError, avisoInfo } from '@/lib/avisos'
+import { useModulosPlan } from '@/lib/modulosPlan'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
 import { AvisoMeta } from '@/components/layout/AvisoMeta'
 import { LimitesPlan } from '@/components/layout/LimitesPlan'
@@ -45,6 +46,7 @@ type Props = {
 
 export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
   const navegar = useNavigate()
+  const conDashboard = useModulosPlan()?.dashboard !== false
   const [bandeja, setBandeja] = useState<BandejaChat>('activos')
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<FiltrosChat>({})
@@ -89,7 +91,7 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
             >
               <ArrowLeft className="size-6" strokeWidth={1.8} />
             </button>
-          ) : (
+          ) : conDashboard ? (
             <Link
               to="/panel"
               className="-ml-1 flex size-10 items-center justify-center rounded-full text-[var(--wa-icono)] hover:bg-black/[0.06] md:hidden"
@@ -98,6 +100,8 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
             >
               <LayoutDashboard className="size-5" />
             </Link>
+          ) : (
+            <span className="size-10 md:hidden" />
           )}
           <p className={cn('text-[var(--wa-texto)]', enArchivados ? 'text-[16px] font-medium' : 'text-[22px] font-bold tracking-[-0.01em]')}>
             {enArchivados ? 'Archivados' : 'Chats'}
@@ -141,10 +145,12 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
                   <IconoArchivados className="size-4" />
                   Archivados
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navegar('/panel')}>
-                  <LayoutDashboard />
-                  Ir al CRM
-                </DropdownMenuItem>
+                {conDashboard ? (
+                  <DropdownMenuItem onClick={() => navegar('/panel')}>
+                    <LayoutDashboard />
+                    Ir al CRM
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
             <button

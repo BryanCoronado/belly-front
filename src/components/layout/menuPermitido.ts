@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { leerMenu } from '@/api'
+import { moduloDeRutaPlan, planPermite, useModulosPlan } from '@/lib/modulosPlan'
 import { ocultaEnAhorro, useModoAhorro } from '@/lib/modo-ahorro'
 import { esAdministrador, type UsuarioSesion } from '@/sesion'
 import {
@@ -17,7 +18,9 @@ export function useGruposMenu(usuario: UsuarioSesion): GrupoNavegacion[] {
   const admin = esAdministrador(usuario)
   const menu = useQuery({ queryKey: ['menu-modulos'], queryFn: leerMenu })
   const { ahorro } = useModoAhorro()
-  return paraAhorro(
+  const modulos = useModulosPlan()
+  return segunPlan(
+    paraAhorro(
     integracionesPrimero(
       conIntegraciones(
         conSupervision(conEquipo(sinCuenta(menu.data?.length ? gruposDesdeMenu(menu.data) : NAVEGACION), admin), admin),
@@ -25,6 +28,8 @@ export function useGruposMenu(usuario: UsuarioSesion): GrupoNavegacion[] {
       ),
     ),
     ahorro,
+    ),
+    modulos,
   )
 }
 
@@ -32,6 +37,19 @@ export function rutasPermitidas(grupos: GrupoNavegacion[]): Set<string> {
   const aplanar = (enlaces: EnlaceNavegacion[]): string[] =>
     enlaces.flatMap((enlace) => [enlace.ruta, ...(enlace.hijos ? aplanar(enlace.hijos) : [])])
   return new Set(grupos.flatMap((grupo) => aplanar(grupo.enlaces)))
+}
+
+function segunPlan(grupos: GrupoNavegacion[], modulos: ReturnType<typeof useModulosPlan>): GrupoNavegacion[] {
+  if (!modulos) return grupos
+  const filtrar = (enlace: EnlaceNavegacion): EnlaceNavegacion | null => {
+    if (!planPermite(modulos, moduloDeRutaPlan(enlace.ruta))) return null
+    if (!enlace.hijos) return enlace
+    const hijos = enlace.hijos.map(filtrar).filter((hijo): hijo is EnlaceNavegacion => hijo !== null)
+    return { ...enlace, hijos }
+  }
+  return grupos
+    .map((grupo) => ({ ...grupo, enlaces: grupo.enlaces.map(filtrar).filter((enlace): enlace is EnlaceNavegacion => enlace !== null) }))
+    .filter((grupo) => grupo.enlaces.length > 0)
 }
 
 function paraAhorro(grupos: GrupoNavegacion[], ahorro: boolean): GrupoNavegacion[] {

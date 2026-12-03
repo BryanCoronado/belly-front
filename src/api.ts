@@ -1,5 +1,12 @@
 import { urlMedia } from '@/lib/media'
-import { expulsarPorEmpresaPausada, expulsarPorTokenVencido, leerSesion, type Sesion } from '@/sesion'
+import {
+  expulsarPorEmpresaPausada,
+  expulsarPorTokenVencido,
+  leerSesion,
+  marcarCuentaVencida,
+  type EstadoCuenta,
+  type Sesion,
+} from '@/sesion'
 
 const BASE = import.meta.env.VITE_API_URL || '/api'
 
@@ -162,6 +169,7 @@ export type PerfilCuenta = {
   usuario: string
   empresa: { nombre: string; correo: string; id_aviso_ia: number | null; modo_ahorro?: boolean }
   operador?: boolean
+  cuenta?: EstadoCuenta
   destinos_aviso?: DestinoAviso[]
 }
 
@@ -837,6 +845,19 @@ export async function subirApkAsesor(archivo: File, version?: string): Promise<A
   return datos.data as AppAsesorEstado
 }
 
+export type ModulosPlan = {
+  catalogo: boolean
+  citas: boolean
+  recordatorios: boolean
+  lista_negra: boolean
+  app: boolean
+  reparto: boolean
+  supervision: boolean
+  envios: boolean
+  dashboard: boolean
+  ia: boolean
+}
+
 export type PlanBelly = {
   id: number
   clave: string
@@ -844,6 +865,9 @@ export type PlanBelly = {
   descripcion: string
   precio_mensual: number
   moneda: string
+  /** Precio ya convertido a la moneda del país de registro. */
+  precio_local?: number
+  moneda_local?: string
   max_conversaciones: number
   max_equipos: number
   max_personas_equipo: number
@@ -853,6 +877,7 @@ export type PlanBelly = {
   max_numeros: number
   incluye_agente_ia: boolean
   incluye?: string[]
+  modulos?: ModulosPlan
   activo: boolean
   orden: number
 }
@@ -867,6 +892,7 @@ export type EmpresaOperador = {
   uso?: { conversaciones: number; equipos: number; personas: number; flujos: number; envios: number; numeros: number }
   limites?: { conversaciones: number; equipos: number; personas: number; flujos: number }
   estado: number
+  cuenta?: EstadoCuenta
   modo_ahorro: boolean
   propia: boolean
   creada: string | null
@@ -889,8 +915,9 @@ export async function cambiarEstadoEmpresa(id: number, activa: boolean): Promise
   })
 }
 
-export async function listarPlanes(): Promise<PlanBelly[]> {
-  const datos = await solicitar('/v1/configuracion/planes', { method: 'GET', conToken: true })
+export async function listarPlanes(codigoPais?: string): Promise<PlanBelly[]> {
+  const consulta = codigoPais ? `?codigo_pais=${encodeURIComponent(codigoPais)}` : ''
+  const datos = await solicitar(`/v1/configuracion/planes${consulta}`, { method: 'GET', conToken: true })
   return Array.isArray(datos.data) ? (datos.data as PlanBelly[]) : []
 }
 
@@ -923,6 +950,8 @@ export type PagoBelly = {
   periodo: string
   monto: number
   moneda: string
+  monto_local?: number
+  moneda_local?: string
   estado: 'pendiente' | 'pagado' | 'vencido' | 'anulado'
   metodo: string | null
   referencia: string | null
@@ -946,10 +975,76 @@ export type CupoEmpresa = {
   uso: UsoPlan
 }
 
+export type CampoAdicional =
+  | 'max_numeros'
+  | 'max_personas'
+  | 'max_conversaciones'
+  | 'max_flujos'
+  | 'max_equipos'
+  | 'max_envios'
+  | 'incluye_agente_ia'
+
+export type AdicionalBelly = {
+  id: number
+  clave: string
+  nombre: string
+  descripcion: string
+  campo: CampoAdicional
+  /** Unidades que suma cada paquete (ej. 1000 chats). */
+  cantidad: number
+  precio_mensual: number
+  moneda: string
+  precio_local?: number
+  moneda_local?: string
+  /** 0 = sin tope de paquetes. */
+  maximo: number
+  activo: boolean
+  orden: number
+  /** Paquetes que ya tiene la empresa (solo en Membresía). */
+  contratado?: number
+  /** False si el plan ya lo trae sin tope. */
+  aplica?: boolean
+}
+
+export type TotalCuenta = {
+  monto: number
+  moneda: string
+  monto_local: number | null
+  moneda_local: string | null
+}
+
 export type CuentaEmpresa = {
   plan: PlanBelly
   uso?: UsoPlan
+  planes?: PlanBelly[]
+  adicionales?: AdicionalBelly[]
+  total?: TotalCuenta
   pagos: PagoBelly[]
+  estado_cuenta?: EstadoCuenta
+}
+
+export async function listarAdicionales(codigoPais?: string): Promise<AdicionalBelly[]> {
+  const consulta = codigoPais ? `?codigo_pais=${encodeURIComponent(codigoPais)}` : ''
+  const datos = await solicitar(`/v1/configuracion/adicionales${consulta}`, { method: 'GET', conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as AdicionalBelly[]) : []
+}
+
+export async function guardarAdicional(cuerpo: Partial<AdicionalBelly>, id?: number): Promise<AdicionalBelly> {
+  const datos = await solicitar(id ? `/v1/configuracion/adicionales/${id}` : '/v1/configuracion/adicionales', {
+    method: id ? 'PUT' : 'POST',
+    cuerpo,
+    conToken: true,
+  })
+  return datos.data as AdicionalBelly
+}
+
+export async function eliminarAdicional(id: number): Promise<void> {
+  await solicitar(`/v1/configuracion/adicionales/${id}`, { method: 'DELETE', conToken: true })
+}
+
+export async function contratarAdicional(id: number, cantidad: number): Promise<CuentaEmpresa> {
+  const datos = await solicitar(`/v1/empresa/adicionales/${id}`, { method: 'PUT', cuerpo: { cantidad }, conToken: true })
+  return datos.data as CuentaEmpresa
 }
 
 export async function listarPagosOperador(): Promise<PagoBelly[]> {
@@ -2376,6 +2471,9 @@ async function solicitar(ruta: string, { method, cuerpo, formulario, conToken = 
     } else {
       expulsarPorTokenVencido()
     }
+  }
+  if (conToken && respuesta.status === 402) {
+    marcarCuentaVencida()
   }
   if (!respuesta.ok || datos?.success === false) {
     throw new Error(mensajeError(datos) || 'No se pudo completar la solicitud.')

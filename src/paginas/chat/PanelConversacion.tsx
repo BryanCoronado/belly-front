@@ -329,10 +329,10 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
         </div>
       ) : null}
 
-      {chat ? <ResumenBot key={idConversacion} idConversacion={idConversacion} totalMensajes={mensajes.data?.length ?? 0} /> : null}
+      {chat ? <ResumenBot key={`bot-${idConversacion}`} idConversacion={idConversacion} totalMensajes={mensajes.data?.length ?? 0} /> : null}
 
       <ListaMensajes
-        key={idConversacion}
+        key={`mensajes-${idConversacion}`}
         mensajes={
           filtroMensajes.trim()
             ? mensajes.data?.filter((mensaje) => (mensaje.mensaje ?? '').toLowerCase().includes(filtroMensajes.trim().toLowerCase()))

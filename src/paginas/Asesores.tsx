@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { avisoError, avisoExito } from '@/lib/avisos'
+import { useModulosPlan } from '@/lib/modulosPlan'
 import { cn } from '@/lib/utils'
 import { esAdministrador, leerSesion } from '@/sesion'
 import { EditorReparto } from './asesores/EditorReparto'
@@ -38,8 +39,12 @@ type Pestana = (typeof PESTANAS)[number]['id']
 
 export function Asesores() {
   const admin = esAdministrador(leerSesion()?.usuario)
+  const modulos = useModulosPlan()
+  const conReparto = modulos?.reparto !== false
   const [params, setParams] = useSearchParams()
-  const pestana = PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'equipo'
+  const pedida = PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'equipo'
+  const pestana = conReparto ? pedida : 'equipo'
+  const pestanas = conReparto ? PESTANAS : PESTANAS.filter((p) => p.id === 'equipo')
   const [repartoAbierto, setRepartoAbierto] = useState(false)
   const vioReparto = repartoAbierto || pestana === 'reparto'
 
@@ -52,13 +57,17 @@ export function Asesores() {
     <div className="space-y-6">
       <CabeceraPagina
         titulo="Asesores"
-        descripcion="Quién recibe los chats y cómo se reparte. Las cuentas y permisos se gestionan en Equipo."
+        descripcion={
+          conReparto
+            ? 'Quién recibe los chats y cómo se reparte. Las cuentas y permisos se gestionan en Equipo.'
+            : 'Quién atiende. El reparto automático está en el plan Equipo. Las cuentas se gestionan en Equipo.'
+        }
       />
 
-      {admin ? (
+      {admin && pestanas.length > 1 ? (
         <div className="-mx-1 overflow-x-auto px-1">
           <div className="flex w-max gap-1 rounded-lg bg-muted p-1">
-            {PESTANAS.map((item) => (
+            {pestanas.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -76,9 +85,9 @@ export function Asesores() {
       ) : null}
 
       {!admin || pestana === 'equipo' ? <PanelAsesores admin={admin} /> : null}
-      {admin && pestana === 'grupos' ? <GruposAtencion alIrAReparto={() => setPestana('reparto')} /> : null}
+      {admin && conReparto && pestana === 'grupos' ? <GruposAtencion alIrAReparto={() => setPestana('reparto')} /> : null}
       {/* El editor queda montado al cambiar de pestaña para no perder lo que no se guardó. */}
-      {admin && vioReparto ? (
+      {admin && conReparto && vioReparto ? (
         <div className={cn(pestana !== 'reparto' && 'hidden')}>
           <EditorReparto alIrAGrupos={() => setPestana('grupos')} />
         </div>

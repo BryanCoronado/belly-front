@@ -10,6 +10,21 @@ export type UsuarioSesion = {
   sudo?: number
   operador?: boolean
   modo_ahorro?: boolean
+  cuenta?: EstadoCuenta
+}
+
+export type EstadoCuenta = {
+  estado: 'prueba' | 'activa' | 'por_pagar' | 'vencida'
+  prueba_hasta: string | null
+  dias_restantes: number
+  pago: {
+    monto: number
+    moneda: string
+    monto_local?: number
+    moneda_local?: string
+    periodo: string
+    vencimiento: string | null
+  } | null
 }
 
 export type Sesion = {
@@ -54,6 +69,22 @@ export function actualizarUsuarioSesion(parcial: Partial<UsuarioSesion>) {
   const sesion = leerSesion()
   if (!sesion) return
   guardarSesion({ ...sesion, usuario: { ...sesion.usuario, ...parcial } })
+}
+
+export function sincronizarCuenta(cuenta?: EstadoCuenta | null) {
+  if (!cuenta) return
+  const actual = leerSesion()?.usuario.cuenta
+  if (JSON.stringify(actual) === JSON.stringify(cuenta)) return
+  actualizarUsuarioSesion({ cuenta })
+}
+
+/** El API respondió 402: la cuenta quedó vencida y solo puede usar Membresía. */
+export function marcarCuentaVencida() {
+  const actual = leerSesion()?.usuario.cuenta
+  if (actual?.estado === 'vencida') return
+  actualizarUsuarioSesion({
+    cuenta: { estado: 'vencida', prueba_hasta: actual?.prueba_hasta ?? null, dias_restantes: 0, pago: actual?.pago ?? null },
+  })
 }
 
 export function cerrarSesion() {
