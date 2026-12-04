@@ -10,10 +10,11 @@ type LayoutAccesoProps = {
   pie: ReactNode
   enlace?: { texto: string; to: string }
   paso?: { actual: number; total: number }
+  ancho?: 'sm' | 'md'
   children: ReactNode
 }
 
-export function LayoutAcceso({ titulo, descripcion, pie, enlace, paso, children }: LayoutAccesoProps) {
+export function LayoutAcceso({ titulo, descripcion, pie, enlace, paso, ancho = 'sm', children }: LayoutAccesoProps) {
   const sesion = leerSesion()
   if (sesion) {
     return <Navigate to={rutaTrasEntrar(sesion.usuario)} replace />
@@ -34,7 +35,7 @@ export function LayoutAcceso({ titulo, descripcion, pie, enlace, paso, children 
           ) : null}
         </header>
 
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
+        <div className={cn('mx-auto flex w-full flex-1 flex-col justify-center py-12', ancho === 'md' ? 'max-w-md' : 'max-w-sm')}>
           {paso ? <ProgresoPaso actual={paso.actual} total={paso.total} /> : null}
           <h1 className="font-heading text-[1.7rem] leading-none font-bold tracking-[-0.035em]">{titulo}</h1>
           <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-zinc-500">{descripcion}</p>

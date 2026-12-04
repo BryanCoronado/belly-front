@@ -102,6 +102,7 @@ export type DatosRegistro = {
   web: string
   /** peru = pide DNI/RUC · internacional = sin documento fiscal peruano */
   modo?: 'peru' | 'internacional'
+  plan?: string
 }
 
 export type DocumentoConsulta = {
@@ -143,6 +144,12 @@ export async function entrar(identificador: string, password: string): Promise<S
 
 export async function registrar(datos: DatosRegistro): Promise<void> {
   await solicitar('/v1/auth/registro', { method: 'POST', cuerpo: datos })
+}
+
+export async function listarPlanesRegistro(codigoPais?: string): Promise<PlanBelly[]> {
+  const consulta = codigoPais ? `?codigo_pais=${encodeURIComponent(codigoPais)}` : ''
+  const datos = await solicitar(`/v1/auth/planes${consulta}`, { method: 'GET' })
+  return Array.isArray(datos.data) ? (datos.data as PlanBelly[]) : []
 }
 
 export async function consultarDocumento(documento: string): Promise<DocumentoConsulta> {

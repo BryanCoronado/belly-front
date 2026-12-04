@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ClipboardEvent } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, Check, Copy, Download, Eye, EyeOff, LoaderCircle, RefreshCw } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { consultarDocumento, entrar, registrar, type DatosRegistro, type DocumentoConsulta } from '@/api'
+import { consultarDocumento, entrar, listarPlanesRegistro, registrar, type DatosRegistro, type DocumentoConsulta, type PlanBelly } from '@/api'
 import { LayoutAcceso } from '@/components/layout/LayoutAcceso'
 import { Button } from '@/components/ui/button'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { cn } from '@/lib/utils'
 import { marcarRecienRegistrado } from '@/lib/onboarding'
+import { dinero } from '@/lib/adicionales'
 import { PAISES_TELEFONO, paisPorCodigo, soloDigitos, type Pais } from '@/lib/paises'
 import { guardarSesion } from '@/sesion'
 
 type ModoRegistro = 'peru' | 'internacional'
 
 const PERU = PAISES_TELEFONO.find((pais) => pais.codigo === '51') ?? PAISES_TELEFONO[0]
-const TOTAL_PASOS = 5
+const TOTAL_PASOS = 6
 
 function pasosDe(modo: ModoRegistro) {
   return [
@@ -26,6 +27,7 @@ function pasosDe(modo: ModoRegistro) {
     { titulo: 'Sobre ti', descripcion: 'Tu nombre y correo.' },
     { titulo: 'WhatsApp', descripcion: 'El número con el que atiendes.' },
     { titulo: 'Contraseña', descripcion: 'Créala tú o genera una segura.' },
+    { titulo: 'Tu plan', descripcion: 'Elige con qué plan entras. La prueba gratis empieza hoy.' },
   ] as const
 }
 
@@ -42,6 +44,7 @@ const REGISTRO_VACIO: DatosRegistro = {
   documento: '',
   web: '',
   modo: 'peru',
+  plan: '',
 }
 
 export function Registro() {
@@ -59,10 +62,20 @@ export function Registro() {
   const ultimoConsultado = useRef('')
   const pasos = pasosDe(modo)
   const pais = paisPorCodigo(datos.codigo_pais)
+  const planes = useQuery({
+    queryKey: ['planes-registro', datos.codigo_pais],
+    queryFn: () => listarPlanesRegistro(datos.codigo_pais),
+  })
+  const listaPlanes = planes.data ?? []
+  const clavePlan =
+    listaPlanes.find((item) => item.clave === datos.plan)?.clave ??
+    listaPlanes.find((item) => item.clave === 'base')?.clave ??
+    listaPlanes[0]?.clave ??
+    ''
 
   const alta = useMutation({
     mutationFn: async () => {
-      const limpios = limpiar(datos, modo)
+      const limpios = limpiar({ ...datos, plan: clavePlan }, modo)
       await registrar(limpios)
       return entrar(limpios.correo, limpios.password)
     },
@@ -171,7 +184,7 @@ export function Registro() {
 
   function enviar(evento: FormEvent) {
     evento.preventDefault()
-    const error = validarPaso(paso, datos, clave2, consulta, tipoDoc, modo, pais)
+    const error = validarPaso(paso, { ...datos, plan: clavePlan }, clave2, consulta, tipoDoc, modo, pais)
     if (error) {
       setErrorPaso(error)
       return
@@ -189,6 +202,7 @@ export function Registro() {
       titulo={pasos[paso - 1].titulo}
       descripcion={pasos[paso - 1].descripcion}
       paso={{ actual: paso, total: TOTAL_PASOS }}
+      ancho={paso === 6 ? 'md' : 'sm'}
       enlace={{ texto: 'Iniciar sesión', to: '/' }}
       pie={
         <>
@@ -405,6 +419,19 @@ export function Registro() {
                 </label>
               ) : null}
 
+              {paso === 6 ? (
+                <PasoPlan
+                  planes={planes.data ?? []}
+                  cargando={planes.isPending}
+                  error={planes.isError}
+                  elegido={clavePlan}
+                  alElegir={(clave) => {
+                    setErrorPaso(null)
+                    setDatos((actual) => ({ ...actual, plan: clave }))
+                  }}
+                />
+              ) : null}
+
               {paso === 5 ? (
                 <>
                   <div className="flex flex-wrap gap-2">
@@ -520,7 +547,7 @@ export function Registro() {
           <Button
             type="submit"
             className="h-11 flex-1 rounded-lg bg-zinc-900 text-sm text-white hover:bg-zinc-800"
-            disabled={ocupado || (paso === 2 && modo === 'peru' && !consulta)}
+            disabled={ocupado || (paso === 2 && modo === 'peru' && !consulta) || (paso === 6 && !clavePlan)}
           >
             {ocupado ? <LoaderCircle className="animate-spin" /> : null}
             {paso < TOTAL_PASOS ? 'Continuar' : 'Crear cuenta'}
@@ -653,6 +680,9 @@ function validarPaso(
     }
     if (datos.password !== clave2) return 'Las contraseñas no coinciden.'
   }
+  if (paso === 6) {
+    if (!datos.plan) return 'Elige un plan para empezar.'
+  }
   return null
 }
 
@@ -711,5 +741,77 @@ function limpiar(datos: DatosRegistro, modo: ModoRegistro): DatosRegistro {
     documento: modo === 'peru' ? soloDigitos(datos.documento) : '',
     codigo_pais: pais.codigo,
     celular: soloDigitos(datos.celular).slice(0, pais.largo),
+    plan: datos.plan,
   }
+}
+
+function PasoPlan({
+  planes,
+  cargando,
+  error,
+  elegido,
+  alElegir,
+}: {
+  planes: PlanBelly[]
+  cargando: boolean
+  error: boolean
+  elegido: string
+  alElegir: (clave: string) => void
+}) {
+  if (cargando) {
+    return <p className="text-sm text-zinc-500">Cargando planes…</p>
+  }
+  if (error) {
+    return <p className="text-sm text-rose-600">No pude cargar los planes. Vuelve a intentar.</p>
+  }
+  if (planes.length === 0) {
+    return <p className="text-sm text-zinc-500">Aún no hay planes para elegir.</p>
+  }
+
+  return (
+    <div className="grid gap-2">
+      {planes.map((plan) => {
+        const activo = plan.clave === elegido
+        const monto = plan.precio_local ?? plan.precio_mensual
+        const moneda = plan.moneda_local ?? plan.moneda ?? 'PEN'
+        const dias = plan.dias_prueba ?? 0
+        return (
+          <button
+            key={plan.clave}
+            type="button"
+            onClick={() => alElegir(plan.clave)}
+            className={cn(
+              'rounded-xl border px-4 py-3 text-left transition-colors',
+              activo ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400',
+            )}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-heading text-base font-bold tracking-[-0.03em]">{plan.nombre}</p>
+                <p className={cn('mt-0.5 text-xs', activo ? 'text-white/70' : 'text-zinc-500')}>{plan.descripcion}</p>
+              </div>
+              <p className="shrink-0 font-heading text-sm font-bold tabular-nums">
+                {monto ? `${dinero(monto, moneda)}/mes` : 'Gratis'}
+              </p>
+            </div>
+            <p className={cn('mt-2 text-xs font-medium', activo ? 'text-emerald-200' : 'text-emerald-700')}>
+              {dias > 0 ? `${dias} ${dias === 1 ? 'día' : 'días'} de prueba desde hoy` : 'Se cobra desde el primer día'}
+            </p>
+            <p className={cn('mt-1 text-xs', activo ? 'text-white/65' : 'text-zinc-500')}>
+              {[
+                etiquetaTope(plan.max_personas, 'personas'),
+                etiquetaTope(plan.max_conversaciones, 'chats/mes'),
+                etiquetaTope(plan.max_numeros, plan.max_numeros === 1 ? 'número' : 'números'),
+              ].join(' · ')}
+            </p>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function etiquetaTope(valor: number | undefined, unidad: string) {
+  if (!valor || valor <= 0) return `Sin tope de ${unidad}`
+  return `${valor.toLocaleString('es')} ${unidad}`
 }

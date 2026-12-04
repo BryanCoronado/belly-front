@@ -182,7 +182,7 @@ export function PlanesOperador() {
                 min={0}
                 value={edicion.dias_prueba ?? 6}
                 onChange={(e) => setEdicion({ ...edicion, dias_prueba: Number(e.target.value) })}
-                ayuda="Días gratis si la empresa empieza en este plan. Hoy las nuevas entran a Base. 0 = se cobra desde el primer día."
+                ayuda="Días gratis desde el día en que se registra en este plan. Las empresas que ya existen no cambian. 0 = se cobra desde el primer día."
               />
               <label className="grid gap-2 text-sm">
                 Qué incluye
