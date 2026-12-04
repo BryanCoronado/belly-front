@@ -26,6 +26,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { PlanBelly } from '@/api'
 import { Badge } from '@/components/ui/badge'
+import { LIMITES_PLAN } from '@/lib/adicionales'
 import { cn } from '@/lib/utils'
 
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -134,25 +135,26 @@ export function TarjetaPlan({
         </ul>
 
         {mostrarCupos ? (
-          <div className="flex flex-wrap gap-1.5">
-            <Viñeta icono={Users} texto={etiquetaTope(plan.max_personas, 'personas')} />
-            <Viñeta icono={MessageCircle} texto={etiquetaTope(plan.max_conversaciones, 'chats / mes')} />
-            <Viñeta icono={Smartphone} texto={etiquetaTope(plan.max_numeros, plan.max_numeros === 1 ? 'número' : 'números')} />
+          <div className="space-y-2 rounded-xl bg-muted/50 p-3">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Límites del plan</p>
+            <ul className="grid gap-1.5 text-xs">
+              {LIMITES_PLAN.map(({ valor, etiqueta, icono: Icono }) => {
+                const tope = plan[valor] ?? 0
+                return (
+                  <li key={valor} className="flex items-center gap-2">
+                    <Icono className="size-3.5 shrink-0 text-primary" />
+                    <span className="flex-1 text-muted-foreground">{etiqueta}</span>
+                    <span className="font-semibold tabular-nums">{tope > 0 ? tope.toLocaleString('es') : 'Sin tope'}</span>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         ) : null}
 
         {acciones ? <div className="mt-auto flex gap-2 pt-1">{acciones}</div> : null}
       </div>
     </motion.article>
-  )
-}
-
-function Viñeta({ icono: Icono, texto }: { icono: LucideIcon; texto: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-      <Icono className="size-3.5 text-primary" />
-      {texto}
-    </span>
   )
 }
 
@@ -203,8 +205,4 @@ function dinero(monto: number, moneda: string) {
   } catch {
     return `${codigo} ${monto}`
   }
-}
-
-function etiquetaTope(valor: number, unidad: string) {
-  return valor === 0 ? `Sin tope · ${unidad}` : `${valor} ${unidad}`
 }

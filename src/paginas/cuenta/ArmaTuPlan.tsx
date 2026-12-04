@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import type { AdicionalBelly, CampoAdicional, CuentaEmpresa, PlanBelly } from '@/api'
 import { TarjetaPlan } from '@/components/TarjetaPlan'
 import { Button } from '@/components/ui/button'
-import { campoAdicional, dinero, precioAdicional, queSuma } from '@/lib/adicionales'
+import { LIMITES_PLAN, campoAdicional, dinero, precioAdicional, queSuma } from '@/lib/adicionales'
 import { cn } from '@/lib/utils'
 import { enlaceVentas } from '@/lib/ventas'
 import { leerSesion } from '@/sesion'
@@ -12,15 +12,6 @@ import { leerSesion } from '@/sesion'
 const EASE = [0.22, 1, 0.36, 1] as const
 
 type Cantidades = Record<number, number>
-
-const CUPOS: { campo: Exclude<CampoAdicional, 'incluye_agente_ia'>; etiqueta: string }[] = [
-  { campo: 'max_personas', etiqueta: 'Personas en la empresa' },
-  { campo: 'max_conversaciones', etiqueta: 'Chats al mes' },
-  { campo: 'max_numeros', etiqueta: 'Números de WhatsApp' },
-  { campo: 'max_flujos', etiqueta: 'Flujos automáticos' },
-  { campo: 'max_equipos', etiqueta: 'Grupos' },
-  { campo: 'max_envios', etiqueta: 'Campañas masivas al mes' },
-]
 
 export function ArmaTuPlan({ cuenta }: { cuenta: CuentaEmpresa }) {
   const reducir = useReducedMotion()
@@ -318,7 +309,7 @@ function FilaAdicional({
 
 function aplica(item: AdicionalBelly, plan: PlanBelly) {
   if (item.campo === 'incluye_agente_ia') return !plan.incluye_agente_ia
-  return plan[item.campo] > 0
+  return (plan[item.campo] ?? 0) > 0
 }
 
 function motivoNoAplica(item: AdicionalBelly, plan: PlanBelly) {
@@ -340,23 +331,12 @@ function cuposFinales(plan: PlanBelly, adicionales: AdicionalBelly[], cantidades
       .filter((item) => item.campo === campo)
       .reduce((suma, item) => suma + item.cantidad * (cantidades[item.id] ?? 0), 0)
 
-  const cupos = CUPOS.map(({ campo, etiqueta }) => {
-    const base = plan[campo]
+  const cupos = LIMITES_PLAN.map(({ valor: campo, etiqueta }) => {
+    const base = plan[campo] ?? 0
     return { etiqueta, valor: base > 0 ? (base + extra(campo)).toLocaleString('es') : 'Sin tope' }
   })
   const ia = plan.incluye_agente_ia || extra('incluye_agente_ia') > 0
-  const detalle = [
-    { etiqueta: 'Personas en cada grupo', valor: topeTexto(plan.max_personas_equipo) },
-    { etiqueta: 'Plantillas de Meta', valor: topeTexto(plan.max_plantillas) },
-    { etiqueta: 'Productos', valor: topeTexto(plan.max_productos) },
-    { etiqueta: 'Familias', valor: topeTexto(plan.max_familias) },
-    { etiqueta: 'Respuestas rápidas', valor: topeTexto(plan.max_respuestas) },
-  ]
-  return [...cupos, ...detalle, { etiqueta: 'Asistente IA', valor: ia ? 'Sí' : 'No' }]
-}
-
-function topeTexto(valor: number | undefined) {
-  return valor && valor > 0 ? valor.toLocaleString('es') : 'Sin tope'
+  return [...cupos, { etiqueta: 'Asistente IA', valor: ia ? 'Sí' : 'No' }]
 }
 
 function mensajePedido({

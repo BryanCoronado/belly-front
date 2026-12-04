@@ -875,10 +875,10 @@ export type PlanBelly = {
   max_flujos: number
   max_envios: number
   max_numeros: number
-  max_plantillas?: number
-  max_productos?: number
-  max_familias?: number
-  max_respuestas?: number
+  max_plantillas: number
+  max_productos: number
+  max_familias: number
+  max_respuestas: number
   dias_prueba?: number
   incluye_agente_ia: boolean
   incluye?: string[]
@@ -999,6 +999,11 @@ export type CampoAdicional =
   | 'max_flujos'
   | 'max_equipos'
   | 'max_envios'
+  | 'max_personas_equipo'
+  | 'max_plantillas'
+  | 'max_respuestas'
+  | 'max_productos'
+  | 'max_familias'
   | 'incluye_agente_ia'
 
 export type AdicionalBelly = {
