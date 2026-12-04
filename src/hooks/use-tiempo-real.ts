@@ -7,7 +7,14 @@ import { useAvisos } from '@/hooks/use-avisos'
 import { avisoConversacion } from '@/lib/avisos'
 import { chatSilenciado, leerPrefsAviso, marcarAvisosLeidos, registrarAviso } from '@/lib/preferencias-aviso'
 import { pedirPermisoAvisos, tocarAviso } from '@/lib/sonido-aviso'
-import { esAdministrador, expulsarPorEmpresaPausada, leerSesion, sincronizarCuenta } from '@/sesion'
+import {
+  esAdministrador,
+  expulsarPorCuentaSuspendida,
+  expulsarPorEmpresaPausada,
+  leerSesion,
+  marcarCuentaSuspendida,
+  sincronizarCuenta,
+} from '@/sesion'
 
 type Aviso = {
   id_conversacion?: number
@@ -93,6 +100,19 @@ export function useTiempoReal() {
     socket.on('sesion', (datos: { motivo?: string }) => {
       if (datos?.motivo === 'pausada') {
         expulsarPorEmpresaPausada()
+        return
+      }
+      if (datos?.motivo === 'suspendida') {
+        if (esAdministrador(leerSesion()?.usuario)) {
+          marcarCuentaSuspendida()
+        } else {
+          expulsarPorCuentaSuspendida()
+          return
+        }
+      }
+      if (datos?.motivo === 'suspendida' || datos?.motivo === 'reactivada' || datos?.motivo === 'pagada') {
+        void consultas.invalidateQueries({ queryKey: ['perfil'] })
+        void consultas.invalidateQueries({ queryKey: ['cuenta-empresa'] })
       }
     })
     socket.io.on('reconnect', () => {

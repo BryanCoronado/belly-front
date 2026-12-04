@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { avisoError, avisoExito } from '@/lib/avisos'
+import { rangoPeriodo } from '@/lib/suscripcion'
 
 const CLAVE = ['operador-pagos']
 
@@ -70,7 +71,7 @@ export function PagosOperador() {
         }}
         columnas={[
           { titulo: 'Empresa', principal: true, celda: (fila) => fila.empresa || '—' },
-          { titulo: 'Periodo', celda: (fila) => fila.periodo },
+          { titulo: 'Periodo', celda: (fila) => rangoPeriodo(fila) },
           { titulo: 'Monto', celda: (fila) => soles(fila.monto) },
           {
             titulo: 'Estado',

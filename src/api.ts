@@ -1,9 +1,10 @@
 import { urlMedia } from '@/lib/media'
 import {
+  expulsarPorCuentaSuspendida,
   expulsarPorEmpresaPausada,
   expulsarPorTokenVencido,
   leerSesion,
-  marcarCuentaVencida,
+  marcarCuentaSuspendida,
   type EstadoCuenta,
   type Sesion,
 } from '@/sesion'
@@ -968,6 +969,10 @@ export type PagoBelly = {
   empresa: string
   id_plan: number | null
   periodo: string
+  periodo_inicio?: string | null
+  periodo_fin?: string | null
+  tipo?: 'alta' | 'renovacion' | 'manual' | null
+  origen?: 'manual' | 'sistema' | 'pasarela' | null
   monto: number
   moneda: string
   monto_local?: number
@@ -1094,6 +1099,47 @@ export async function marcarPago(id: number, cuerpo: Partial<PagoBelly>): Promis
 export async function leerCuentaEmpresa(): Promise<CuentaEmpresa> {
   const datos = await solicitar('/v1/empresa/pagos', { method: 'GET', conToken: true })
   return datos.data as CuentaEmpresa
+}
+
+/** El admin apaga o vuelve a prender la renovación automática de su plan. */
+export async function cambiarRenovacion(renovar: boolean): Promise<EstadoCuenta> {
+  const datos = await solicitar('/v1/empresa/suscripcion/renovacion', { method: 'PUT', cuerpo: { renovar }, conToken: true })
+  return datos.data as EstadoCuenta
+}
+
+export type EventoSuscripcion = {
+  id: number
+  tipo: string
+  detalle: string | null
+  id_pago: number | null
+  fecha: string | null
+}
+
+export type SuscripcionOperador = {
+  estado: EstadoCuenta
+  cobro_mensual: { monto: number; moneda: string; id_plan: number; plan: string }
+  dias_gracia: number
+  eventos: EventoSuscripcion[]
+}
+
+export type AccionSuscripcion = 'extender-prueba' | 'pagar' | 'suspender' | 'reactivar' | 'cancelar' | 'renovacion'
+
+export async function leerSuscripcionEmpresa(idEmpresa: number): Promise<SuscripcionOperador> {
+  const datos = await solicitar(`/v1/configuracion/empresas/${idEmpresa}/suscripcion`, { method: 'GET', conToken: true })
+  return datos.data as SuscripcionOperador
+}
+
+export async function accionSuscripcion(
+  idEmpresa: number,
+  accion: AccionSuscripcion,
+  cuerpo: Record<string, unknown> = {},
+): Promise<SuscripcionOperador> {
+  const datos = await solicitar(`/v1/configuracion/empresas/${idEmpresa}/suscripcion/${accion}`, {
+    method: 'POST',
+    cuerpo,
+    conToken: true,
+  })
+  return datos.data as SuscripcionOperador
 }
 
 export async function leerCupoEmpresa(): Promise<CupoEmpresa> {
@@ -2495,14 +2541,16 @@ async function solicitar(ruta: string, { method, cuerpo, formulario, conToken = 
   const datos = (await respuesta.json().catch(() => null)) as Respuesta | null
   if (conToken && respuesta.status === 401) {
     const texto = mensajeError(datos).toLowerCase()
-    if (texto.includes('pausad')) {
+    if (texto.includes('suspendid') || texto.includes('cancelad')) {
+      expulsarPorCuentaSuspendida()
+    } else if (texto.includes('pausad')) {
       expulsarPorEmpresaPausada()
     } else {
       expulsarPorTokenVencido()
     }
   }
   if (conToken && respuesta.status === 402) {
-    marcarCuentaVencida()
+    marcarCuentaSuspendida((datos as unknown as { estado?: string } | null)?.estado === 'cancelada' ? 'cancelada' : 'suspendida')
   }
   if (!respuesta.ok || datos?.success === false) {
     throw new Error(mensajeError(datos) || 'No se pudo completar la solicitud.')

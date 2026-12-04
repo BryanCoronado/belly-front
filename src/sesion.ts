@@ -13,18 +13,43 @@ export type UsuarioSesion = {
   cuenta?: EstadoCuenta
 }
 
+export type EstadoSuscripcion = 'prueba' | 'activa' | 'por_pagar' | 'suspendida' | 'cancelada'
+
 export type EstadoCuenta = {
-  estado: 'prueba' | 'activa' | 'por_pagar' | 'vencida'
+  estado: EstadoSuscripcion
   prueba_hasta: string | null
+  /** Días hasta que termina la prueba, el periodo pagado o el plazo para pagar, según el estado. */
   dias_restantes: number
+  periodo_inicio?: string | null
+  periodo_fin?: string | null
+  gracia_hasta?: string | null
+  renovar?: boolean
+  suspendida_at?: string | null
+  cancelada_at?: string | null
+  motivo?: string | null
   pago: {
+    id?: number
     monto: number
     moneda: string
     monto_local?: number
     moneda_local?: string
     periodo: string
+    periodo_inicio?: string | null
+    periodo_fin?: string | null
     vencimiento: string | null
   } | null
+  proximo_cobro?: {
+    fecha: string
+    monto: number
+    moneda: string
+    monto_local?: number
+    moneda_local?: string
+  } | null
+}
+
+/** Suspendida o cancelada: el admin solo entra a Membresía y los asesores no entran. */
+export function cuentaBloqueada(cuenta?: EstadoCuenta | null): boolean {
+  return cuenta?.estado === 'suspendida' || cuenta?.estado === 'cancelada'
 }
 
 export type Sesion = {
@@ -78,12 +103,12 @@ export function sincronizarCuenta(cuenta?: EstadoCuenta | null) {
   actualizarUsuarioSesion({ cuenta })
 }
 
-/** El API respondió 402: la cuenta quedó vencida y solo puede usar Membresía. */
-export function marcarCuentaVencida() {
+/** El API respondió 402: la cuenta quedó suspendida o cancelada y solo puede usar Membresía. */
+export function marcarCuentaSuspendida(estado: 'suspendida' | 'cancelada' = 'suspendida') {
   const actual = leerSesion()?.usuario.cuenta
-  if (actual?.estado === 'vencida') return
+  if (actual?.estado === estado) return
   actualizarUsuarioSesion({
-    cuenta: { estado: 'vencida', prueba_hasta: actual?.prueba_hasta ?? null, dias_restantes: 0, pago: actual?.pago ?? null },
+    cuenta: { ...(actual ?? { prueba_hasta: null, pago: null }), estado, dias_restantes: 0 },
   })
 }
 
@@ -100,7 +125,14 @@ export function expulsarPorEmpresaPausada() {
   echarDeLaSesion('pausada')
 }
 
-function echarDeLaSesion(motivo: 'vencida' | 'pausada') {
+/** Un asesor cuya empresa dejó de pagar: sale y no puede volver a entrar hasta que paguen. */
+export function expulsarPorCuentaSuspendida() {
+  echarDeLaSesion('suspendida')
+}
+
+type MotivoCierre = 'vencida' | 'pausada' | 'suspendida'
+
+function echarDeLaSesion(motivo: MotivoCierre) {
   const ruta = window.location.pathname
   if (expulsando || ruta === '/' || ruta === '/registro' || ruta === '/acceso' || ruta.startsWith('/c/')) {
     return
@@ -116,15 +148,15 @@ export function consumirSesionVencida(): boolean {
   return consumirMotivoCierre() === 'vencida'
 }
 
-export function consumirMotivoCierre(): 'pausada' | 'vencida' | null {
+export function consumirMotivoCierre(): MotivoCierre | null {
   const motivo = sessionStorage.getItem(CLAVE_MOTIVO)
   sessionStorage.removeItem(CLAVE_MOTIVO)
   const vencida = sessionStorage.getItem(CLAVE_VENCIDA) === '1'
   if (vencida) {
     sessionStorage.removeItem(CLAVE_VENCIDA)
   }
-  if (motivo === 'pausada') {
-    return 'pausada'
+  if (motivo === 'pausada' || motivo === 'suspendida') {
+    return motivo
   }
   return vencida ? 'vencida' : null
 }

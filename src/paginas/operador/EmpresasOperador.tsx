@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Search, Smartphone } from 'lucide-react'
+import { Building2, CreditCard, Search, Smartphone } from 'lucide-react'
 import { asignarPlanEmpresa, cambiarEstadoEmpresa, listarEmpresasOperador, listarPlanes, type EmpresaOperador } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
@@ -8,12 +8,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { avisoError, avisoExito } from '@/lib/avisos'
+import { fechaSuscripcion, quedanDias } from '@/lib/suscripcion'
+import { SuscripcionEmpresa } from './SuscripcionEmpresa'
 
 const CLAVE = ['operador-empresas']
 
 export function EmpresasOperador() {
   const cliente = useQueryClient()
   const [busqueda, setBusqueda] = useState('')
+  const [suscripcion, setSuscripcion] = useState<EmpresaOperador | null>(null)
   const consulta = useQuery({ queryKey: CLAVE, queryFn: listarEmpresasOperador })
   const planes = useQuery({ queryKey: ['operador-planes'], queryFn: () => listarPlanes() })
   const estado = useMutation({
@@ -138,16 +141,24 @@ export function EmpresasOperador() {
           },
         ]}
         acciones={(fila) => (
-          <Button
-            size="sm"
-            variant={fila.estado === 1 ? 'outline' : 'default'}
-            disabled={estado.isPending}
-            onClick={() => estado.mutate({ id: fila.id, activa: fila.estado !== 1 })}
-          >
-            {fila.estado === 1 ? 'Pausar' : 'Activar'}
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setSuscripcion(fila)}>
+              <CreditCard />
+              Suscripción
+            </Button>
+            <Button
+              size="sm"
+              variant={fila.estado === 1 ? 'outline' : 'default'}
+              disabled={estado.isPending}
+              onClick={() => estado.mutate({ id: fila.id, activa: fila.estado !== 1 })}
+            >
+              {fila.estado === 1 ? 'Pausar' : 'Activar'}
+            </Button>
+          </div>
         )}
       />
+
+      <SuscripcionEmpresa empresa={suscripcion} alCerrar={() => setSuscripcion(null)} />
     </div>
   )
 }
@@ -155,16 +166,24 @@ export function EmpresasOperador() {
 function EstadoCuentaTexto({ fila }: { fila: EmpresaOperador }) {
   const cuenta = fila.cuenta
   if (!cuenta) return null
-  if (cuenta.estado === 'prueba') {
-    return <p className="text-xs text-primary">Prueba · {cuenta.dias_restantes === 1 ? 'queda 1 día' : `quedan ${cuenta.dias_restantes} días`}</p>
+  switch (cuenta.estado) {
+    case 'prueba':
+      return <p className="text-xs text-primary">Prueba · {quedanDias(cuenta.dias_restantes)}</p>
+    case 'por_pagar':
+      return <p className="text-xs text-amber-700">Por pagar · vence el {fechaSuscripcion(cuenta.gracia_hasta)}</p>
+    case 'suspendida':
+      return <p className="text-xs font-medium text-rose-700">Suspendida</p>
+    case 'cancelada':
+      return <p className="text-xs font-medium text-rose-700">Cancelada</p>
+    default:
+      return (
+        <p className={cuenta.renovar === false ? 'text-xs text-amber-700' : 'text-xs text-emerald-700'}>
+          {cuenta.periodo_fin
+            ? `${cuenta.renovar === false ? 'Termina' : 'Renueva'} el ${fechaSuscripcion(cuenta.periodo_fin)}`
+            : 'Al día'}
+        </p>
+      )
   }
-  if (cuenta.estado === 'por_pagar') {
-    return <p className="text-xs text-amber-700">Por pagar</p>
-  }
-  if (cuenta.estado === 'vencida') {
-    return <p className="text-xs font-medium text-rose-700">Pausada por pago</p>
-  }
-  return <p className="text-xs text-emerald-700">Al día</p>
 }
 
 function fechaCorta(valor: string | null) {

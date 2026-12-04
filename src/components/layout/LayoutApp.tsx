@@ -19,7 +19,7 @@ import { useModoAhorro } from '@/lib/modo-ahorro'
 import { cn } from '@/lib/utils'
 import { registrarModuloReciente } from '@/lib/modulosRecientes'
 import { RailWhatsapp } from '@/paginas/chat/RailWhatsapp'
-import { esAdministrador, esOperador, leerSesion, type UsuarioSesion } from '@/sesion'
+import { cuentaBloqueada, esAdministrador, esOperador, leerSesion, type UsuarioSesion } from '@/sesion'
 import { BarraLateral } from './BarraLateral'
 import { rutasPermitidas, useGruposMenu } from './menuPermitido'
 import { PanelSeccionWa } from './PanelSeccionWa'
@@ -55,8 +55,13 @@ export function LayoutApp() {
   if (esOperador(sesion.usuario)) {
     return <Navigate to="/operador" replace />
   }
-  if (sesion.usuario.cuenta?.estado === 'vencida' && pathname !== '/cuenta' && pathname !== '/perfil') {
-    return esAdministrador(sesion.usuario) ? <Navigate to="/cuenta" replace /> : <CuentaPausada usuario={sesion.usuario} />
+  if (cuentaBloqueada(sesion.usuario.cuenta)) {
+    if (!esAdministrador(sesion.usuario)) {
+      return <CuentaPausada usuario={sesion.usuario} />
+    }
+    if (pathname !== '/cuenta' && pathname !== '/perfil') {
+      return <Navigate to="/cuenta" replace />
+    }
   }
 
   if (esChatWhatsapp(pathname)) {

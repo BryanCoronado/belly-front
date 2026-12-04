@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { ArrowUpRight, CheckCircle2, Clock, Lock, Receipt } from 'lucide-react'
+import { ArrowUpRight, CalendarX2, CheckCircle2, Clock, Lock, Receipt, Wallet } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Link, Navigate } from 'react-router-dom'
-import { leerCostosWhatsapp, leerCuentaEmpresa, type CuentaEmpresa } from '@/api'
+import { cambiarRenovacion, leerCostosWhatsapp, leerCuentaEmpresa, type CuentaEmpresa } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { IconoWhatsapp } from '@/components/IconoWhatsapp'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
@@ -11,7 +11,10 @@ import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dinero, precioAdicional } from '@/lib/adicionales'
+import { avisoError, avisoExito } from '@/lib/avisos'
+import { fechaSuscripcion, montoProximo, NOMBRE_ESTADO, quedanDias, rangoPeriodo } from '@/lib/suscripcion'
 import { cn } from '@/lib/utils'
+import { montoPendiente } from '@/lib/ventas'
 import { ArmaTuPlan } from '@/paginas/cuenta/ArmaTuPlan'
 import { esAdministrador, leerSesion, sincronizarCuenta, type EstadoCuenta } from '@/sesion'
 
@@ -50,7 +53,7 @@ function PanelCuenta() {
       <section className="space-y-3">
         <div className="space-y-1">
           <h2 className="font-heading text-xl font-bold tracking-[-0.03em]">Tus pagos</h2>
-          <p className="text-sm text-muted-foreground">Lo que se cobró cada mes por Belly.</p>
+          <p className="text-sm text-muted-foreground">Cada cobro de Belly y el periodo que cubre.</p>
         </div>
         <TablaResponsiva
           filas={pagos}
@@ -62,7 +65,7 @@ function PanelCuenta() {
             texto: 'Las facturas del plan aparecen aquí.',
           }}
           columnas={[
-            { titulo: 'Mes', principal: true, celda: (fila) => fila.periodo },
+            { titulo: 'Periodo', principal: true, celda: (fila) => rangoPeriodo(fila) },
             {
               titulo: 'Monto',
               celda: (fila) => dinero(fila.monto_local ?? fila.monto, fila.moneda_local ?? fila.moneda, 2),
@@ -122,11 +125,7 @@ function TuPlanHoy({ cuenta }: { cuenta: CuentaEmpresa }) {
           <p className="mt-1 text-lg font-semibold tabular-nums">
             {monto ? `${dinero(monto, moneda, 2)} al mes` : 'Gratis'}
           </p>
-          {cuenta.estado_cuenta?.estado === 'prueba' && cuenta.estado_cuenta.prueba_hasta ? (
-            <p className="text-sm text-muted-foreground">
-              Gratis hasta el {fechaCorta(cuenta.estado_cuenta.prueba_hasta)}. Desde ese día empieza el cobro.
-            </p>
-          ) : null}
+          <CicloSuscripcion cuenta={cuenta.estado_cuenta} />
           {plan.descripcion ? <p className="mt-1 text-sm text-muted-foreground">{plan.descripcion}</p> : null}
         </div>
 
@@ -170,23 +169,96 @@ function TuPlanHoy({ cuenta }: { cuenta: CuentaEmpresa }) {
   )
 }
 
+/** Qué pasa con la suscripción y cuándo: fin de prueba, próximo cobro, plazo para pagar o suspensión. */
+function CicloSuscripcion({ cuenta }: { cuenta?: EstadoCuenta }) {
+  const cliente = useQueryClient()
+  const renovacion = useMutation({
+    mutationFn: cambiarRenovacion,
+    onSuccess: (estado) => {
+      sincronizarCuenta(estado)
+      avisoExito(estado.renovar ? 'Renovación activada' : 'Renovación cancelada', estado.renovar
+        ? 'Tu plan se renovará solo al terminar el periodo.'
+        : `Sigues con tu plan hasta el ${fechaSuscripcion(estado.periodo_fin ?? estado.prueba_hasta)}.`)
+      void cliente.invalidateQueries({ queryKey: ['cuenta-empresa'] })
+    },
+    onError: (error) => avisoError(error, 'No se pudo cambiar la renovación'),
+  })
+  if (!cuenta) return null
+
+  const proximo = montoProximo(cuenta)
+  const pendiente = montoPendiente(cuenta)
+  const linea = (() => {
+    switch (cuenta.estado) {
+      case 'prueba':
+        if (cuenta.renovar === false) {
+          return `Gratis hasta el ${fechaSuscripcion(cuenta.prueba_hasta)}. Pediste no continuar: ese día tu cuenta se cierra.`
+        }
+        return `Gratis hasta el ${fechaSuscripcion(cuenta.prueba_hasta)}.${proximo ? ` Ese día se genera tu primer cobro de ${proximo}.` : ''}`
+      case 'activa':
+        if (!cuenta.periodo_fin) return ''
+        return cuenta.renovar === false
+          ? `Pagado hasta el ${fechaSuscripcion(cuenta.periodo_fin)}. No se renovará: ese día tu cuenta se cancela.`
+          : `Pagado hasta el ${fechaSuscripcion(cuenta.periodo_fin)}.${proximo ? ` Próximo cobro: ${proximo} ese día.` : ' Se renueva solo.'}`
+      case 'por_pagar':
+        return `Tienes un cobro de ${pendiente || 'tu plan'} por pagar${cuenta.pago ? ` (${rangoPeriodo(cuenta.pago)})` : ''}. Págalo antes del ${fechaSuscripcion(cuenta.gracia_hasta)} o la cuenta se suspende.`
+      case 'suspendida':
+        return `Suspendida desde el ${fechaSuscripcion(cuenta.suspendida_at)}${cuenta.motivo ? ` · ${cuenta.motivo}` : ''}. Paga ${pendiente || 'tu plan'} y se reactiva al momento.`
+      case 'cancelada':
+        return `Cancelada desde el ${fechaSuscripcion(cuenta.cancelada_at)}. Paga un plan para volver a usar Belly.`
+    }
+  })()
+  const puedeCambiarRenovacion = (cuenta.estado === 'activa' && !!cuenta.periodo_fin) || cuenta.estado === 'prueba'
+
+  return (
+    <div className="mt-1 space-y-2">
+      {linea ? <p className="text-sm text-muted-foreground">{linea}</p> : null}
+      {puedeCambiarRenovacion ? (
+        <button
+          type="button"
+          disabled={renovacion.isPending}
+          onClick={() => {
+            if (cuenta.renovar !== false && !window.confirm('¿Cancelar la renovación? Sigues usando Belly hasta que termine tu periodo actual; después la cuenta se cierra.')) return
+            renovacion.mutate(cuenta.renovar === false)
+          }}
+          className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+        >
+          {cuenta.renovar === false ? 'Volver a activar la renovación' : 'Cancelar la renovación'}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function EstadoBadge({ cuenta }: { cuenta?: EstadoCuenta }) {
   if (cuenta?.estado === 'prueba') {
     return (
       <Badge className="border-primary/30 bg-primary/10 text-primary">
         <Clock />
-        Prueba gratis · {cuenta.dias_restantes === 1 ? 'queda 1 día' : `quedan ${cuenta.dias_restantes} días`}
+        Prueba gratis · {quedanDias(cuenta.dias_restantes)}
       </Badge>
     )
   }
   if (cuenta?.estado === 'por_pagar') {
-    return <Badge className="border-amber-200 bg-amber-50 text-amber-800">Pago pendiente</Badge>
+    return (
+      <Badge className="border-amber-200 bg-amber-50 text-amber-800">
+        <Wallet />
+        Pago pendiente · {quedanDias(cuenta.dias_restantes)}
+      </Badge>
+    )
   }
-  if (cuenta?.estado === 'vencida') {
+  if (cuenta?.estado === 'suspendida' || cuenta?.estado === 'cancelada') {
     return (
       <Badge className="border-rose-200 bg-rose-50 text-rose-700">
         <Lock />
-        Pausada hasta pagar
+        {NOMBRE_ESTADO[cuenta.estado]}
+      </Badge>
+    )
+  }
+  if (cuenta?.estado === 'activa' && cuenta.renovar === false) {
+    return (
+      <Badge className="border-amber-200 bg-amber-50 text-amber-800">
+        <CalendarX2 />
+        Sin renovación
       </Badge>
     )
   }

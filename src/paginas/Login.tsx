@@ -58,7 +58,11 @@ export function Login() {
       }
     >
       <form className="grid gap-4" onSubmit={enviar}>
-        {motivoCierre === 'pausada' ? (
+        {motivoCierre === 'suspendida' ? (
+          <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+            La cuenta de tu empresa está suspendida por falta de pago. Avísale al administrador: en cuanto pague, vuelves a entrar.
+          </p>
+        ) : motivoCierre === 'pausada' ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             Tu empresa está pausada. Escribe a Belly para reactivarla.
           </p>
