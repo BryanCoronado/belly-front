@@ -875,6 +875,11 @@ export type PlanBelly = {
   max_flujos: number
   max_envios: number
   max_numeros: number
+  max_plantillas?: number
+  max_productos?: number
+  max_familias?: number
+  max_respuestas?: number
+  dias_prueba?: number
   incluye_agente_ia: boolean
   incluye?: string[]
   modulos?: ModulosPlan
@@ -913,6 +918,14 @@ export async function cambiarEstadoEmpresa(id: number, activa: boolean): Promise
     cuerpo: { activa },
     conToken: true,
   })
+}
+
+export type VistaMoneda = { codigo: string; pais: string; moneda: string; monto: number | null }
+
+export async function verPreciosPlan(monto: number, moneda: string): Promise<VistaMoneda[]> {
+  const consulta = `?monto=${encodeURIComponent(String(monto))}&moneda=${encodeURIComponent(moneda || 'PEN')}`
+  const datos = await solicitar(`/v1/configuracion/planes/vista${consulta}`, { method: 'GET', conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as VistaMoneda[]) : []
 }
 
 export async function listarPlanes(codigoPais?: string): Promise<PlanBelly[]> {
@@ -968,6 +981,10 @@ export type UsoPlan = {
   flujos: number
   envios: number
   numeros: number
+  plantillas?: number
+  productos?: number
+  familias?: number
+  respuestas?: number
 }
 
 export type CupoEmpresa = {

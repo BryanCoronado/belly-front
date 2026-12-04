@@ -14,12 +14,12 @@ const EASE = [0.22, 1, 0.36, 1] as const
 type Cantidades = Record<number, number>
 
 const CUPOS: { campo: Exclude<CampoAdicional, 'incluye_agente_ia'>; etiqueta: string }[] = [
-  { campo: 'max_personas', etiqueta: 'Personas' },
+  { campo: 'max_personas', etiqueta: 'Personas en la empresa' },
   { campo: 'max_conversaciones', etiqueta: 'Chats al mes' },
   { campo: 'max_numeros', etiqueta: 'Números de WhatsApp' },
   { campo: 'max_flujos', etiqueta: 'Flujos automáticos' },
-  { campo: 'max_equipos', etiqueta: 'Equipos' },
-  { campo: 'max_envios', etiqueta: 'Envíos masivos al mes' },
+  { campo: 'max_equipos', etiqueta: 'Grupos' },
+  { campo: 'max_envios', etiqueta: 'Campañas masivas al mes' },
 ]
 
 export function ArmaTuPlan({ cuenta }: { cuenta: CuentaEmpresa }) {
@@ -345,7 +345,18 @@ function cuposFinales(plan: PlanBelly, adicionales: AdicionalBelly[], cantidades
     return { etiqueta, valor: base > 0 ? (base + extra(campo)).toLocaleString('es') : 'Sin tope' }
   })
   const ia = plan.incluye_agente_ia || extra('incluye_agente_ia') > 0
-  return [...cupos, { etiqueta: 'Asistente IA', valor: ia ? 'Sí' : 'No' }]
+  const detalle = [
+    { etiqueta: 'Personas en cada grupo', valor: topeTexto(plan.max_personas_equipo) },
+    { etiqueta: 'Plantillas de Meta', valor: topeTexto(plan.max_plantillas) },
+    { etiqueta: 'Productos', valor: topeTexto(plan.max_productos) },
+    { etiqueta: 'Familias', valor: topeTexto(plan.max_familias) },
+    { etiqueta: 'Respuestas rápidas', valor: topeTexto(plan.max_respuestas) },
+  ]
+  return [...cupos, ...detalle, { etiqueta: 'Asistente IA', valor: ia ? 'Sí' : 'No' }]
+}
+
+function topeTexto(valor: number | undefined) {
+  return valor && valor > 0 ? valor.toLocaleString('es') : 'Sin tope'
 }
 
 function mensajePedido({

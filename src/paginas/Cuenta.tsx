@@ -92,9 +92,16 @@ function TuPlanHoy({ cuenta }: { cuenta: CuentaEmpresa }) {
   const cupos = uso
     ? [
         { etiqueta: 'Chats este mes', usado: uso.conversaciones, tope: plan.max_conversaciones },
-        { etiqueta: 'Personas', usado: uso.personas, tope: plan.max_personas },
-        { etiqueta: 'Equipos', usado: uso.equipos, tope: plan.max_equipos },
+        { etiqueta: 'Personas en la empresa', usado: uso.personas, tope: plan.max_personas },
+        { etiqueta: 'Grupos', usado: uso.equipos, tope: plan.max_equipos },
         { etiqueta: 'Flujos', usado: uso.flujos, tope: plan.max_flujos },
+        ...[
+          { etiqueta: 'Campañas masivas este mes', usado: uso.envios, tope: plan.max_envios },
+          { etiqueta: 'Plantillas de Meta', usado: uso.plantillas ?? 0, tope: plan.max_plantillas ?? 0 },
+          { etiqueta: 'Productos', usado: uso.productos ?? 0, tope: plan.max_productos ?? 0 },
+          { etiqueta: 'Familias', usado: uso.familias ?? 0, tope: plan.max_familias ?? 0 },
+          { etiqueta: 'Respuestas rápidas', usado: uso.respuestas ?? 0, tope: plan.max_respuestas ?? 0 },
+        ].filter((cupo) => cupo.tope > 0),
       ]
     : []
 

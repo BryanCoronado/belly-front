@@ -103,10 +103,15 @@ export function TarjetaPlan({
           </div>
         ) : null}
 
-        <p className="font-heading text-3xl font-bold tracking-[-0.04em]">
-          {monto ? dinero(monto, moneda) : 'Gratis'}
-          <span className="text-sm font-medium text-muted-foreground"> / mes</span>
-        </p>
+        <div>
+          <p className="font-heading text-3xl font-bold tracking-[-0.04em]">
+            {monto ? dinero(monto, moneda) : 'Gratis'}
+            <span className="text-sm font-medium text-muted-foreground"> / mes</span>
+          </p>
+          {plan.moneda_local && plan.moneda_local !== (plan.moneda || 'PEN') ? (
+            <p className="text-xs text-muted-foreground">Guardado en {plan.moneda || 'PEN'}: {dinero(plan.precio_mensual, plan.moneda || 'PEN')}</p>
+          ) : null}
+        </div>
 
         <ul className="grid flex-1 gap-2">
           {(plan.incluye ?? []).map((item, i) => {
