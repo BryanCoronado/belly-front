@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { avisoError, avisoExito } from '@/lib/avisos'
+import { ACEPTA_HOJA, descargarCsv } from '@/lib/csv'
 import { cn } from '@/lib/utils'
 import { CLAVE_IA } from './claves'
 
@@ -29,15 +30,7 @@ const CLAVE_PENDIENTES = ['ia-pendientes']
 
 const ESTADOS: Record<EstadoPendienteIa, string> = { pendiente: 'Por registrar', registrado: 'Registrados', descartado: 'Descartados' }
 
-/** CSV con «;» y BOM: Excel en español lo abre en columnas y con tildes. */
-function descargarCsv(nombre: string, filas: string[][]) {
-  const texto = filas.map((fila) => fila.map((celda) => `"${celda.replaceAll('"', '""')}"`).join(';')).join('\r\n')
-  const enlace = document.createElement('a')
-  enlace.href = URL.createObjectURL(new Blob(['\uFEFF' + texto], { type: 'text/csv;charset=utf-8' }))
-  enlace.download = nombre
-  enlace.click()
-  URL.revokeObjectURL(enlace.href)
-}
+const EJEMPLO_BASE: Record<string, string> = { placa: 'ABC123', vin: 'MR0HA3CD101234567', marca: 'Toyota', modelo: 'Hilux', anio: '2019', motor: '2.4' }
 
 const etiquetaDe = (campos: CampoIa[], clave: string) => campos.find((c) => c.clave === clave)?.etiqueta ?? clave.charAt(0).toUpperCase() + clave.slice(1).replaceAll('_', ' ')
 
@@ -253,7 +246,7 @@ function Base({ campos }: { campos: CampoIa[] }) {
     if (!archivo) return
     setImportando(true)
     try {
-      const r = await importarReferenciasIa(await archivo.text())
+      const r = await importarReferenciasIa(archivo)
       void cliente.invalidateQueries({ queryKey: CLAVE_REFERENCIAS })
       const resumen = `${r.nuevos} nuevos, ${r.actualizados} actualizados${r.errores ? `, ${r.errores} con errores` : ''}.`
       if (r.errores) {
@@ -286,14 +279,14 @@ function Base({ campos }: { campos: CampoIa[] }) {
             className="h-9 pl-8"
           />
         </div>
-        <input ref={entrada} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void importar(e.target.files?.[0])} />
-        <Button type="button" size="sm" variant="outline" onClick={() => descargarCsv('plantilla-base.csv', [campos.map((c) => c.etiqueta)])}>
+        <input ref={entrada} type="file" accept={ACEPTA_HOJA} hidden onChange={(e) => void importar(e.target.files?.[0])} />
+        <Button type="button" size="sm" variant="outline" onClick={() => descargarCsv('plantilla-base.csv', [campos.map((c) => c.etiqueta), campos.map((c) => EJEMPLO_BASE[c.clave] ?? '')])}>
           <Download />
           Plantilla
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={() => entrada.current?.click()} disabled={importando}>
           {importando ? <LoaderCircle className="animate-spin" /> : <FileUp />}
-          Importar CSV
+          Importar Excel
         </Button>
         <Button type="button" size="sm" onClick={() => setAgregando(true)}>
           <Plus />
@@ -301,7 +294,7 @@ function Base({ campos }: { campos: CampoIa[] }) {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Desde Excel: «Guardar como» CSV. La primera fila son los títulos ({campos.map((c) => c.etiqueta).join(', ')}); cada {identificadores.map((c) => c.etiqueta).join(' o ')} de una fila queda
+        Sube tu Excel (.xlsx) o CSV tal cual. La primera fila son los títulos ({campos.map((c) => c.etiqueta).join(', ')}); cada {identificadores.map((c) => c.etiqueta).join(' o ')} de una fila queda
         con los demás datos de esa fila.
       </p>
 

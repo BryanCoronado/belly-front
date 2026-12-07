@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, BookOpen, Bot, LoaderCircle, MessagesSquare, Plus, Settings2 } from 'lucide-react'
+import { ArrowRight, BookOpen, Bot, Database, Handshake, LoaderCircle, MessagesSquare, Plus, Settings2, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { guardarAgenteIa, leerAgenteIa, leerEstadoIa, type CampoIa, type EstadoIa, type ResumenAgenteIa } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
@@ -16,15 +16,19 @@ import { ChatPrueba } from './agente-ia/ChatPrueba'
 import { CLAVE_IA, claveAgente, errorDeNombre } from './agente-ia/claves'
 import { ConexionOpenAi } from './agente-ia/ConexionOpenAi'
 import { Conocimiento } from './agente-ia/Conocimiento'
-import { FormularioAgente } from './agente-ia/FormularioAgente'
+import { FormularioAgente, type SeccionAgente } from './agente-ia/FormularioAgente'
 
 const PESTANAS = [
-  { id: 'como', titulo: 'Cómo es', icono: Settings2 },
+  { id: 'general', titulo: 'Cómo es', icono: Settings2 },
+  { id: 'herramientas', titulo: 'Herramientas', icono: Wrench },
+  { id: 'traspaso', titulo: 'Pasar a una persona', icono: Handshake },
   { id: 'sabe', titulo: 'Lo que sabe', icono: BookOpen },
   { id: 'probar', titulo: 'Probar', icono: MessagesSquare },
 ] as const
 
 type Pestana = (typeof PESTANAS)[number]['id']
+
+const esSeccionFormulario = (p: Pestana): p is SeccionAgente => p === 'general' || p === 'herramientas' || p === 'traspaso'
 
 const MAX_AGENTES = 10
 
@@ -44,9 +48,12 @@ export function AgenteIa() {
   const estado = useQuery({ queryKey: CLAVE_IA, queryFn: leerEstadoIa })
   const [elegido, setElegido] = useState<number | null>(null)
   const [creando, setCreando] = useState(false)
+  const [vista, setVista] = useState<'asistentes' | 'base'>('asistentes')
 
   const agentes = estado.data?.agentes ?? []
   const idActual = elegido !== null && agentes.some((a) => a.id === elegido) ? elegido : (agentes[0]?.id ?? null)
+  const campos = camposDe(agentes)
+  const hayBase = campos.some((c) => c.tipo === 'identificador')
 
   return (
     <div className="min-w-0 space-y-6">
@@ -74,36 +81,82 @@ export function AgenteIa() {
             </Link>
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-            <aside className="space-y-2">
-              {agentes.map((agente) => (
-                <TarjetaAgente key={agente.id} agente={agente} activa={agente.id === idActual} conectada={estado.data.conexion.conectada} alElegir={() => setElegido(agente.id)} />
+          {hayBase ? (
+            <div className="flex w-fit gap-1 rounded-lg bg-muted p-1">
+              {(
+                [
+                  { id: 'asistentes', titulo: 'Asistentes', icono: Bot, total: 0 },
+                  { id: 'base', titulo: 'Base de referencias', icono: Database, total: estado.data.pendientes },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setVista(item.id)}
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+                    vista === item.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <item.icono className="size-4" />
+                  {item.titulo}
+                  {item.total ? <span className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-800 tabular-nums">{item.total} por registrar</span> : null}
+                </button>
               ))}
-              <Button variant="outline" className="h-11 w-full border-dashed" onClick={() => setCreando(true)} disabled={agentes.length >= MAX_AGENTES}>
-                <Plus />
-                Nuevo asistente
-              </Button>
-              {agentes.length >= MAX_AGENTES ? <p className="text-center text-xs text-muted-foreground">Puedes tener hasta {MAX_AGENTES} asistentes.</p> : null}
-            </aside>
+            </div>
+          ) : null}
 
-            {idActual !== null ? (
-              <DetalleAgente key={idActual} id={idActual} estado={estado.data} alEliminar={() => setElegido(null)} />
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/25 bg-primary/4 p-10 text-center">
-                <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <Bot className="size-6" />
-                </span>
-                <p className="font-medium">Crea el primero</p>
-                <p className="max-w-sm text-sm text-muted-foreground">Ponle un nombre, dile qué debe hacer y agrega datos de tu negocio. Pruébalo aquí antes de usarlo con clientes.</p>
-                <Button className="mt-2" onClick={() => setCreando(true)}>
+          {hayBase && vista === 'base' ? (
+            <BaseReferencias campos={campos} pendientes={estado.data.pendientes} />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-stretch gap-2">
+                {agentes.map((agente) => (
+                  <TarjetaAgente
+                    key={agente.id}
+                    agente={agente}
+                    activa={agente.id === idActual}
+                    conectada={estado.data.conexion.conectada}
+                    alElegir={() => setElegido(agente.id)}
+                  />
+                ))}
+                <Button
+                  variant="outline"
+                  className="h-auto min-h-14 border-dashed px-4"
+                  onClick={() => setCreando(true)}
+                  disabled={agentes.length >= MAX_AGENTES}
+                >
                   <Plus />
                   Nuevo asistente
                 </Button>
               </div>
-            )}
-          </div>
+              {agentes.length >= MAX_AGENTES ? <p className="text-xs text-muted-foreground">Puedes tener hasta {MAX_AGENTES} asistentes.</p> : null}
 
-          <BaseReferencias campos={camposDe(agentes)} pendientes={estado.data.pendientes} />
+              {idActual !== null ? (
+                <DetalleAgente
+                  key={idActual}
+                  id={idActual}
+                  estado={estado.data}
+                  alEliminar={() => setElegido(null)}
+                  alVerBase={hayBase ? () => setVista('base') : undefined}
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/25 bg-primary/4 p-10 text-center">
+                  <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Bot className="size-6" />
+                  </span>
+                  <p className="font-medium">Crea el primero</p>
+                  <p className="max-w-sm text-sm text-muted-foreground">
+                    Ponle un nombre, dile qué debe hacer y agrega datos de tu negocio. Pruébalo aquí antes de usarlo con clientes.
+                  </p>
+                  <Button className="mt-2" onClick={() => setCreando(true)}>
+                    <Plus />
+                    Nuevo asistente
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
 
@@ -136,27 +189,30 @@ function TarjetaAgente({ agente, activa, conectada, alElegir }: { agente: Resume
       type="button"
       onClick={alElegir}
       className={cn(
-        'w-full rounded-lg border bg-card p-3 text-left transition-colors',
+        'flex min-w-60 items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors',
         activa ? 'border-primary/40 ring-1 ring-primary/20' : 'hover:bg-primary/6',
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Bot className="size-4" />
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <Bot className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium">{agente.nombre}</span>
+          <Badge variant={listo ? 'default' : 'secondary'}>{listo ? 'Listo' : agente.activo ? 'Sin conexión' : 'Apagado'}</Badge>
         </span>
-        <span className="min-w-0 flex-1 truncate font-medium">{agente.nombre}</span>
-        <Badge variant={listo ? 'default' : 'secondary'}>{listo ? 'Listo' : agente.activo ? 'Sin conexión' : 'Apagado'}</Badge>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {agente.conocimientos} {agente.conocimientos === 1 ? 'ficha' : 'fichas'} de información · {agente.atendidos_hoy} {agente.atendidos_hoy === 1 ? 'chat' : 'chats'} hoy
-      </p>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {agente.herramientas.activo ? 'Con herramientas · ' : ''}
+          {agente.atendidos_hoy} {agente.atendidos_hoy === 1 ? 'chat' : 'chats'} hoy
+        </span>
+      </span>
     </button>
   )
 }
 
-function DetalleAgente({ id, estado, alEliminar }: { id: number; estado: EstadoIa; alEliminar: () => void }) {
+function DetalleAgente({ id, estado, alEliminar, alVerBase }: { id: number; estado: EstadoIa; alEliminar: () => void; alVerBase?: () => void }) {
   const detalle = useQuery({ queryKey: claveAgente(id), queryFn: () => leerAgenteIa(id) })
-  const [pestana, setPestana] = useState<Pestana>('como')
+  const [pestana, setPestana] = useState<Pestana>('general')
 
   if (detalle.isLoading || !detalle.data) {
     return <Skeleton className="h-[60vh] w-full rounded-xl" />
@@ -181,19 +237,24 @@ function DetalleAgente({ id, estado, alEliminar }: { id: number; estado: EstadoI
               <Icono className="size-4" />
               {item.titulo}
               {item.id === 'sabe' ? <span className="text-xs tabular-nums opacity-70">{detalle.data.conocimiento.length}</span> : null}
+              {item.id === 'herramientas' ? (
+                <span className={cn('size-1.5 rounded-full', detalle.data.herramientas.activo ? 'bg-emerald-500' : 'bg-zinc-300')} aria-hidden />
+              ) : null}
             </button>
           )
         })}
         </div>
       </div>
       <div className="p-4 md:p-5">
-        <div className={cn(pestana !== 'como' && 'hidden')}>
+        <div className={cn(!esSeccionFormulario(pestana) && 'hidden')}>
           <FormularioAgente
             agente={detalle.data}
             modelos={estado.modelos}
             plantillas={estado.plantillas}
             otrosNombres={estado.agentes.filter((a) => a.id !== id).map((a) => a.nombre)}
+            seccion={esSeccionFormulario(pestana) ? pestana : 'general'}
             alEliminar={alEliminar}
+            alVerBase={alVerBase}
           />
         </div>
         {pestana === 'sabe' ? <Conocimiento agente={detalle.data} /> : null}

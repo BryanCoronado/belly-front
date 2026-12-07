@@ -33,15 +33,20 @@ function datosDe(agente: DetalleAgenteIa): DatosAgenteIa {
   }
 }
 
+export type SeccionAgente = 'general' | 'herramientas' | 'traspaso'
+
 type FormularioAgenteProps = {
   agente: DetalleAgenteIa
   modelos: string[]
   plantillas: Record<string, PlantillaIa>
   otrosNombres: string[]
+  seccion: SeccionAgente
   alEliminar: () => void
+  alVerBase?: () => void
 }
 
-export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, alEliminar }: FormularioAgenteProps) {
+/** Las tres secciones comparten un solo formulario: los cambios no se pierden al cambiar de pestaña. */
+export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, seccion, alEliminar, alVerBase }: FormularioAgenteProps) {
   const cliente = useQueryClient()
   const [datos, setDatos] = useState<DatosAgenteIa>(() => datosDe(agente))
   const [guardados, setGuardados] = useState(() => JSON.stringify(datosDe(agente)))
@@ -97,86 +102,113 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, al
 
   return (
     <form onSubmit={enviar} className="space-y-5" noValidate>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Campo
-          etiqueta="Nombre"
-          value={datos.nombre}
-          maxLength={60}
-          onChange={(e) => poner({ nombre: e.target.value })}
-          required
-          ayuda="Así se presenta con tus clientes."
-          error={errorNombre}
-        />
-        <Seleccion
-          etiqueta="Modelo"
-          valor={datos.modelo}
-          alCambiar={(modelo) => poner({ modelo })}
-          opciones={modelos.map((m) => ({ valor: m, etiqueta: MODELOS[m] ?? m }))}
-        />
-      </div>
+      <div className={cn('grid gap-6 lg:grid-cols-2', seccion !== 'general' && 'hidden')}>
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo
+              etiqueta="Nombre"
+              value={datos.nombre}
+              maxLength={60}
+              onChange={(e) => poner({ nombre: e.target.value })}
+              required
+              ayuda="Así se presenta con tus clientes."
+              error={errorNombre}
+            />
+            <Seleccion
+              etiqueta="Modelo"
+              valor={datos.modelo}
+              alCambiar={(modelo) => poner({ modelo })}
+              opciones={modelos.map((m) => ({ valor: m, etiqueta: MODELOS[m] ?? m }))}
+            />
+          </div>
 
-      <div className="rounded-xl border p-3">
-        <Interruptor
-          etiqueta="Encendido"
-          ayuda="Apagado no atiende: los chats que le lleguen siguen por «Cuando pase a una persona»."
-          valor={datos.activo}
-          alCambiar={(activo) => poner({ activo })}
-        />
-      </div>
+          <div className="rounded-xl border p-3">
+            <Interruptor
+              etiqueta="Encendido"
+              ayuda="Apagado no atiende: los chats que le lleguen siguen por «Cuando pase a una persona»."
+              valor={datos.activo}
+              alCambiar={(activo) => poner({ activo })}
+            />
+          </div>
 
-      <div className="grid gap-2">
-        <Label>Forma de hablar</Label>
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(TONOS) as TonoAgente[]).map((tono) => (
-            <button
-              key={tono}
-              type="button"
-              onClick={() => poner({ tono })}
-              className={cn(
-                'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
-                datos.tono === tono ? 'border-zinc-800 bg-zinc-800 text-white' : 'hover:bg-zinc-50',
-              )}
-            >
-              {TONOS[tono]}
-            </button>
-          ))}
+          <div className="grid gap-2">
+            <Label>Forma de hablar</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(TONOS) as TonoAgente[]).map((tono) => (
+                <button
+                  key={tono}
+                  type="button"
+                  onClick={() => poner({ tono })}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
+                    datos.tono === tono ? 'border-zinc-800 bg-zinc-800 text-white' : 'hover:bg-zinc-50',
+                  )}
+                >
+                  {TONOS[tono]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {!datos.herramientas.activo ? (
+            <div className="rounded-xl border p-3">
+              <Interruptor
+                etiqueta="Usar mi catálogo de productos"
+                ayuda="Puede responder con los productos, precios y detalles que cargaste en Productos. Para que identifique al cliente y cotice con stock real, activa «Herramientas»."
+                valor={datos.usar_catalogo}
+                alCambiar={(usar_catalogo) => poner({ usar_catalogo })}
+              />
+            </div>
+          ) : null}
+
+          <div className="grid gap-2">
+            <Label htmlFor="creatividad">Creatividad</Label>
+            <input
+              id="creatividad"
+              type="range"
+              min={0}
+              max={1}
+              step={0.1}
+              value={datos.temperatura}
+              onChange={(e) => poner({ temperatura: Number(e.target.value) })}
+              className="w-full accent-zinc-800"
+            />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>Preciso: responde igual siempre</span>
+              <span>Creativo: varía más sus respuestas</span>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div className="grid gap-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="instrucciones">Qué debe hacer</Label>
-          <span className="text-xs text-muted-foreground tabular-nums">{datos.instrucciones.length}/8000</span>
-        </div>
-        <textarea
-          id="instrucciones"
-          rows={6}
-          maxLength={8000}
-          value={datos.instrucciones}
-          onChange={(e) => poner({ instrucciones: e.target.value })}
-          placeholder={EJEMPLO_INSTRUCCIONES}
-          className={CLASE_AREA}
-        />
-        <p className="text-xs text-muted-foreground">Escríbele como a un empleado nuevo. Los datos del negocio (precios, horarios, políticas) van en «Lo que sabe».</p>
-        {!datos.instrucciones.trim() ? (
-          <p className="text-xs text-amber-700">Sin indicaciones solo saludará y responderá de forma general. Te recomendamos escribir al menos qué debe hacer.</p>
-        ) : null}
-      </div>
-
-      <Herramientas valor={datos.herramientas} plantillas={plantillas} alCambiar={(herramientas) => poner({ herramientas })} />
-
-      {!datos.herramientas.activo ? (
-        <div className="rounded-xl border p-3">
-          <Interruptor
-            etiqueta="Usar mi catálogo de productos"
-            ayuda="Puede responder con los productos, precios y detalles que cargaste en Productos."
-            valor={datos.usar_catalogo}
-            alCambiar={(usar_catalogo) => poner({ usar_catalogo })}
+        <div className="grid content-start gap-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="instrucciones">Qué debe hacer</Label>
+            <span className="text-xs text-muted-foreground tabular-nums">{datos.instrucciones.length}/8000</span>
+          </div>
+          <textarea
+            id="instrucciones"
+            rows={14}
+            maxLength={8000}
+            value={datos.instrucciones}
+            onChange={(e) => poner({ instrucciones: e.target.value })}
+            placeholder={EJEMPLO_INSTRUCCIONES}
+            className={CLASE_AREA}
           />
+          <p className="text-xs text-muted-foreground">
+            Escríbele como a un empleado nuevo. Los datos del negocio (precios, horarios, políticas) van en «Lo que sabe». Las reglas de catálogo, stock y por mayor
+            se configuran en «Herramientas».
+          </p>
+          {!datos.instrucciones.trim() ? (
+            <p className="text-xs text-amber-700">Sin indicaciones solo saludará y responderá de forma general. Te recomendamos escribir al menos qué debe hacer.</p>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
-      <fieldset className="space-y-4 rounded-xl border p-4">
+      <div className={cn(seccion !== 'herramientas' && 'hidden')}>
+        <Herramientas valor={datos.herramientas} plantillas={plantillas} alCambiar={(herramientas) => poner({ herramientas })} alVerBase={alVerBase} />
+      </div>
+
+      <fieldset className={cn('max-w-3xl space-y-4 rounded-xl border p-4', seccion !== 'traspaso' && 'hidden')}>
         <legend className="px-1 text-sm font-semibold">Cuándo pasa el chat a una persona</legend>
         <p className="text-sm text-muted-foreground">
           Siempre lo pasa si el cliente pide hablar con alguien, quiere comprar, tiene un reclamo o el asistente no sabe qué responder. Además:
@@ -211,24 +243,6 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, al
           <p className="text-xs text-muted-foreground">Vacío = no avisa. A quién le llega se decide en Asesores › Reparto de chats.</p>
         </div>
       </fieldset>
-
-      <div className="grid gap-2">
-        <Label htmlFor="creatividad">Creatividad</Label>
-        <input
-          id="creatividad"
-          type="range"
-          min={0}
-          max={1}
-          step={0.1}
-          value={datos.temperatura}
-          onChange={(e) => poner({ temperatura: Number(e.target.value) })}
-          className="w-full accent-zinc-800"
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>Preciso: responde igual siempre</span>
-          <span>Creativo: varía más sus respuestas</span>
-        </div>
-      </div>
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t bg-white/95 px-4 py-3 backdrop-blur md:-mx-5 md:px-5">
         <Button type="button" variant="ghost" className="text-rose-600 hover:text-rose-700" onClick={() => setBorrar(true)}>

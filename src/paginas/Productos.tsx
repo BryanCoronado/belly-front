@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BriefcaseBusiness,
+  ChevronDown,
+  FileSpreadsheet,
   ImagePlus,
   LoaderCircle,
   Package,
@@ -45,6 +47,7 @@ import { urlMedia } from '@/lib/media'
 import { cn } from '@/lib/utils'
 import { esAdministrador, leerSesion } from '@/sesion'
 import { AplicaA } from './productos/AplicaA'
+import { ImportarProductos } from './productos/ImportarProductos'
 
 const CLAVE_FAMILIAS = ['catalogo-familias']
 const CLAVE_PRODUCTOS = ['catalogo-productos']
@@ -130,6 +133,7 @@ export function Productos() {
   const [familiaAbierta, setFamiliaAbierta] = useState<FamiliaProducto | 'nueva' | null>(null)
   const [productoBorrar, setProductoBorrar] = useState<Producto | null>(null)
   const [familiaBorrar, setFamiliaBorrar] = useState<FamiliaProducto | null>(null)
+  const [importando, setImportando] = useState(false)
 
   const familias = useQuery({ queryKey: CLAVE_FAMILIAS, queryFn: leerFamilias })
   const productos = useQuery({ queryKey: CLAVE_PRODUCTOS, queryFn: leerProductos })
@@ -199,6 +203,10 @@ export function Productos() {
             <Link to="/catalogo" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-9')}>
               Mi Catálogo
             </Link>
+            <Button size="sm" variant="outline" className="h-9" onClick={() => setImportando(true)}>
+              <FileSpreadsheet />
+              Importar Excel
+            </Button>
             <Button size="sm" variant="outline" className="h-9" onClick={() => setProductoAbierto('nuevo-servicio')}>
               <BriefcaseBusiness />
               Nuevo servicio
@@ -424,8 +432,8 @@ export function Productos() {
       </div>
 
       <Dialog open={productoAbierto !== null} onOpenChange={(valor) => (valor ? null : setProductoAbierto(null))}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+          <DialogHeader className="border-b px-5 py-4 pr-12 sm:px-6">
             <DialogTitle>
               {productoAbierto && typeof productoAbierto === 'object'
                 ? tipoDe(productoAbierto) === 'servicio'
@@ -435,7 +443,7 @@ export function Productos() {
                   ? 'Nuevo servicio'
                   : 'Nuevo producto'}
             </DialogTitle>
-            <DialogDescription>Define tipo, unidad, precio y lo que verá el cliente.</DialogDescription>
+            <DialogDescription>Lo obligatorio es el nombre. Lo demás puedes completarlo después.</DialogDescription>
           </DialogHeader>
           {productoAbierto ? (
             <FormularioProducto
@@ -448,6 +456,16 @@ export function Productos() {
               alGuardar={refrescar}
             />
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importando} onOpenChange={setImportando}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Importar productos desde Excel</DialogTitle>
+            <DialogDescription>Carga o actualiza muchos productos de una vez. Las familias que no existan se crean solas.</DialogDescription>
+          </DialogHeader>
+          {importando ? <ImportarProductos alCerrar={() => setImportando(false)} alImportar={refrescar} /> : null}
         </DialogContent>
       </Dialog>
 
@@ -852,399 +870,491 @@ function FormularioProducto({
   }
 
   return (
-    <form className="grid gap-5" onSubmit={enviar}>
-      <div className="grid grid-cols-2 gap-2 rounded-lg border p-1">
-        {(
-          [
-            ['producto', 'Producto', Package],
-            ['servicio', 'Servicio', BriefcaseBusiness],
-          ] as const
-        ).map(([id, nombre, Icono]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => cambiarTipo(id)}
-            className={cn(
-              'flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-              datos.tipo === id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <Icono className="size-4" />
-            {nombre}
-          </button>
-        ))}
-      </div>
+    <form className="flex min-h-0 flex-1 flex-col" onSubmit={enviar}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
+            <div className="grid grid-cols-2 gap-2 rounded-lg border p-1">
+              {(
+                [
+                  ['producto', 'Producto', Package],
+                  ['servicio', 'Servicio', BriefcaseBusiness],
+                ] as const
+              ).map(([id, nombre, Icono]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => cambiarTipo(id)}
+                  className={cn(
+                    'flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                    datos.tipo === id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Icono className="size-4" />
+                  {nombre}
+                </button>
+              ))}
+            </div>
 
-      <div className="flex items-center gap-4">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted">
-          {datos.imagen_url ? (
-            <img src={urlMedia(datos.imagen_url)} alt="" className="size-full object-cover" />
-          ) : esServicio ? (
-            <BriefcaseBusiness className="size-6 text-muted-foreground" />
-          ) : (
-            <ImagePlus className="size-6 text-muted-foreground" />
-          )}
-        </div>
-        <div className="space-y-1.5">
-          <input
-            ref={selector}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(evento) => {
-              const archivo = evento.target.files?.[0]
-              evento.target.value = ''
-              if (archivo) subir.mutate(archivo)
-            }}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={subir.isPending} onClick={() => selector.current?.click()}>
-              {subir.isPending ? <LoaderCircle className="animate-spin" /> : <ImagePlus />}
-              {datos.imagen_url ? 'Cambiar foto' : 'Subir foto'}
-            </Button>
-            {datos.imagen_url ? (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setDatos((actual) => ({ ...actual, imagen_url: '' }))}>
-                Quitar
-              </Button>
-            ) : null}
-          </div>
-          <p className="text-xs text-muted-foreground">JPG, PNG o WEBP · máx. 5 MB</p>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Galería</p>
-        <input
-          ref={selectorGaleria}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="hidden"
-          onChange={(evento) => {
-            const archivo = evento.target.files?.[0]
-            evento.target.value = ''
-            if (archivo) subirFoto.mutate(archivo)
-          }}
-        />
-        <div className="flex flex-wrap gap-2">
-          {datos.imagenes.map((url, indice) => (
-            <div key={url} className="relative size-14 overflow-hidden rounded-lg border bg-muted">
-              <img src={urlMedia(url)} alt="" className="size-full object-cover" />
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Foto principal</p>
               <button
                 type="button"
-                aria-label="Quitar foto"
-                onClick={() => setDatos((actual) => ({ ...actual, imagenes: actual.imagenes.filter((_, posicion) => posicion !== indice) }))}
-                className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
+                onClick={() => selector.current?.click()}
+                className="flex aspect-square w-full max-w-56 items-center justify-center overflow-hidden rounded-xl border bg-muted transition-colors hover:bg-muted/70 lg:max-w-none"
+                aria-label={datos.imagen_url ? 'Cambiar foto' : 'Subir foto'}
               >
-                <X className="size-3" />
+                {subir.isPending ? (
+                  <LoaderCircle className="size-6 animate-spin text-muted-foreground" />
+                ) : datos.imagen_url ? (
+                  <img src={urlMedia(datos.imagen_url)} alt="" className="size-full object-cover" />
+                ) : esServicio ? (
+                  <BriefcaseBusiness className="size-8 text-muted-foreground" />
+                ) : (
+                  <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
+                    <ImagePlus className="size-8" />
+                    Subir foto
+                  </span>
+                )}
               </button>
+              <div className="space-y-1.5">
+                <input
+                  ref={selector}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(evento) => {
+                    const archivo = evento.target.files?.[0]
+                    evento.target.value = ''
+                    if (archivo) subir.mutate(archivo)
+                  }}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" disabled={subir.isPending} onClick={() => selector.current?.click()}>
+                    <ImagePlus />
+                    {datos.imagen_url ? 'Cambiar' : 'Subir'}
+                  </Button>
+                  {datos.imagen_url ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setDatos((actual) => ({ ...actual, imagen_url: '' }))}>
+                      Quitar
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground">JPG, PNG o WEBP · máx. 5 MB</p>
+              </div>
             </div>
-          ))}
-          {datos.imagenes.length < MAX_FOTOS ? (
-            <button
-              type="button"
-              disabled={subirFoto.isPending}
-              onClick={() => selectorGaleria.current?.click()}
-              className="flex size-14 items-center justify-center rounded-lg border border-dashed text-muted-foreground hover:bg-muted"
-              aria-label="Agregar foto"
-            >
-              {subirFoto.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
-            </button>
-          ) : null}
-        </div>
-      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Campo etiqueta="Nombre" name="nombre" value={datos.nombre} onChange={cambiar} maxLength={150} autoComplete="off" required />
-        </div>
-        <CampoSelect etiqueta="Familia" name="id_familia" value={datos.id_familia ?? ''} onChange={cambiar}>
-          <option value="">Sin familia</option>
-          {familias.map((familia) => (
-            <option key={familia.id} value={familia.id}>
-              {familia.nombre}
-            </option>
-          ))}
-        </CampoSelect>
-        <Campo
-          etiqueta={esServicio ? 'Código / referencia' : 'Código SKU'}
-          name="codigo"
-          value={datos.codigo}
-          onChange={cambiar}
-          maxLength={60}
-          autoComplete="off"
-          opcional
-        />
-        {!esServicio ? (
-          <Campo etiqueta="Marca" name="marca" value={datos.marca} onChange={cambiar} maxLength={80} autoComplete="off" opcional />
-        ) : null}
-        <Campo
-          etiqueta="Precio"
-          name="precio"
-          value={datos.precio}
-          onChange={cambiar}
-          inputMode="decimal"
-          autoComplete="off"
-          ayuda="Vacío = a consultar"
-          opcional
-        />
-        <Campo etiqueta="Precio oferta" name="precio_oferta" value={datos.precio_oferta} onChange={cambiar} inputMode="decimal" autoComplete="off" opcional />
-        <CampoSelect etiqueta="Moneda" name="moneda" value={datos.moneda} onChange={cambiar}>
-          {MONEDAS.map((moneda) => (
-            <option key={moneda.valor} value={moneda.valor}>
-              {moneda.nombre}
-            </option>
-          ))}
-        </CampoSelect>
-
-        <div className="grid gap-1.5">
-          <Label htmlFor="unidad-item">Unidad de medida</Label>
-          {unidadLibre ? (
-            <div className="flex gap-2">
-              <Input
-                id="unidad-item"
-                name="unidad"
-                value={datos.unidad}
-                onChange={cambiar}
-                maxLength={30}
-                placeholder={esServicio ? 'ej. sesión' : 'ej. kg'}
-                autoComplete="off"
-              />
-              <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setUnidadLibre(false)}>
-                Lista
-              </Button>
-            </div>
-          ) : (
-            <select
-              id="unidad-item"
-              value={unidades.includes(datos.unidad) ? datos.unidad : unidades[0]}
-              onChange={(evento) => {
-                if (evento.target.value === '__otra') {
-                  setUnidadLibre(true)
-                  return
-                }
-                setDatos((actual) => ({ ...actual, unidad: evento.target.value }))
-              }}
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none"
-            >
-              {unidades.map((unidad) => (
-                <option key={unidad} value={unidad}>
-                  {unidad}
-                </option>
-              ))}
-              <option value="__otra">Otra…</option>
-            </select>
-          )}
-          <p className="text-xs text-muted-foreground">Se muestra junto al precio: S/ 50 / {datos.unidad || 'unidad'}</p>
-        </div>
-
-        {!esServicio ? (
-          <Campo
-            etiqueta="Stock (unidades)"
-            name="stock"
-            value={datos.stock}
-            onChange={cambiar}
-            inputMode="numeric"
-            autoComplete="off"
-            ayuda="Vacío = no lo controlas y vale la disponibilidad"
-            opcional
-          />
-        ) : null}
-        <CampoSelect etiqueta="Disponibilidad" name="disponibilidad" value={datos.disponibilidad} onChange={cambiar}>
-          <option value="disponible">Disponible</option>
-          <option value="agotado">Agotado</option>
-          <option value="pedido">A pedido</option>
-        </CampoSelect>
-        <CampoSelect etiqueta="Etiqueta" name="etiqueta" value={datos.etiqueta} onChange={cambiar}>
-          {ETIQUETAS.map((etiqueta) => (
-            <option key={etiqueta} value={etiqueta}>
-              {etiqueta || 'Ninguna'}
-            </option>
-          ))}
-        </CampoSelect>
-        <div className="grid gap-2 sm:col-span-2">
-          <Label htmlFor="resumen-producto">Resumen</Label>
-          <Input id="resumen-producto" name="resumen" value={datos.resumen} onChange={cambiar} maxLength={180} autoComplete="off" />
-        </div>
-        <div className="grid gap-2 sm:col-span-2">
-          <Label htmlFor="descripcion-producto">Descripción</Label>
-          <textarea
-            id="descripcion-producto"
-            name="descripcion"
-            rows={3}
-            value={datos.descripcion}
-            onChange={cambiar}
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none"
-          />
-        </div>
-        <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
-          <span className="text-sm">Visible en catálogo</span>
-          <Switch checked={datos.visible_catalogo} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, visible_catalogo: valor }))} />
-        </label>
-        <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-sm">
-            <Sparkles className="size-3.5 text-muted-foreground" />
-            Destacado
-          </span>
-          <Switch checked={datos.destacado} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, destacado: valor }))} />
-        </label>
-      </div>
-
-      {!esServicio ? (
-        <div className="space-y-3">
-          <div>
-            <p className="text-sm font-medium">Variantes</p>
-            <p className="text-xs text-muted-foreground">Ej. Talla → S, M, L</p>
-          </div>
-          {datos.variantes.map((variante, indice) => (
-            <div key={indice} className="flex items-center gap-2">
-              <Input
-                className="h-10 sm:w-40"
-                placeholder="Nombre"
-                value={variante.nombre}
-                maxLength={40}
-                onChange={(evento) =>
-                  setDatos((actual) => ({
-                    ...actual,
-                    variantes: actual.variantes.map((item, posicion) => (posicion === indice ? { ...item, nombre: evento.target.value } : item)),
-                  }))
-                }
-              />
-              <Input
-                className="h-10"
-                placeholder="Opciones separadas por coma"
-                value={textoOpciones[indice] ?? ''}
-                onChange={(evento) =>
-                  setTextoOpciones((actual) => {
-                    const copia = [...actual]
-                    copia[indice] = evento.target.value
-                    return copia
-                  })
-                }
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Quitar"
-                onClick={() => {
-                  setDatos((actual) => ({ ...actual, variantes: actual.variantes.filter((_, posicion) => posicion !== indice) }))
-                  setTextoOpciones((actual) => actual.filter((_, posicion) => posicion !== indice))
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                Más fotos <span className="font-normal text-muted-foreground">(hasta {MAX_FOTOS})</span>
+              </p>
+              <input
+                ref={selectorGaleria}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(evento) => {
+                  const archivo = evento.target.files?.[0]
+                  evento.target.value = ''
+                  if (archivo) subirFoto.mutate(archivo)
                 }}
-              >
-                <X />
-              </Button>
+              />
+              <div className="flex flex-wrap gap-2">
+                {datos.imagenes.map((url, indice) => (
+                  <div key={url} className="relative size-14 overflow-hidden rounded-lg border bg-muted">
+                    <img src={urlMedia(url)} alt="" className="size-full object-cover" />
+                    <button
+                      type="button"
+                      aria-label="Quitar foto"
+                      onClick={() => setDatos((actual) => ({ ...actual, imagenes: actual.imagenes.filter((_, posicion) => posicion !== indice) }))}
+                      className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
+                ))}
+                {datos.imagenes.length < MAX_FOTOS ? (
+                  <button
+                    type="button"
+                    disabled={subirFoto.isPending}
+                    onClick={() => selectorGaleria.current?.click()}
+                    className="flex size-14 items-center justify-center rounded-lg border border-dashed text-muted-foreground hover:bg-muted"
+                    aria-label="Agregar foto"
+                  >
+                    {subirFoto.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                  </button>
+                ) : null}
+              </div>
             </div>
-          ))}
-          {datos.variantes.length < MAX_VARIANTES ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDatos((actual) => ({ ...actual, variantes: [...actual.variantes, { nombre: '', opciones: [] }] }))
-                setTextoOpciones((actual) => [...actual, ''])
-              }}
-            >
-              <Plus />
-              Agregar variante
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
 
-      {!esServicio ? (
-        <div className="space-y-3 rounded-lg border p-3">
-          <label className="flex items-center justify-between gap-3">
-            <span>
-              <span className="block text-sm font-medium">Se vende por mayor</span>
-              <span className="text-xs text-muted-foreground">El asistente IA da este precio y el stock real solo si el cliente pide por mayor.</span>
-            </span>
-            <Switch checked={datos.vende_mayor} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, vende_mayor: valor }))} />
-          </label>
-          {datos.vende_mayor ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Campo etiqueta="Precio por mayor" name="precio_mayor" value={datos.precio_mayor} onChange={cambiar} inputMode="decimal" autoComplete="off" />
-              <Campo etiqueta="Desde (unidades)" name="mayor_desde" value={datos.mayor_desde} onChange={cambiar} inputMode="numeric" autoComplete="off" opcional />
+            <div className="space-y-2">
+              <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+                <span className="text-sm">Visible en catálogo</span>
+                <Switch checked={datos.visible_catalogo} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, visible_catalogo: valor }))} />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+                <span className="flex items-center gap-1.5 text-sm">
+                  <Sparkles className="size-3.5 text-muted-foreground" />
+                  Destacado
+                </span>
+                <Switch checked={datos.destacado} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, destacado: valor }))} />
+              </label>
+              <CampoSelect etiqueta="Etiqueta en el catálogo" name="etiqueta" value={datos.etiqueta} onChange={cambiar}>
+                {ETIQUETAS.map((etiqueta) => (
+                  <option key={etiqueta} value={etiqueta}>
+                    {etiqueta || 'Ninguna'}
+                  </option>
+                ))}
+              </CampoSelect>
             </div>
-          ) : null}
-          <Campo
-            etiqueta="Códigos equivalentes"
-            name="equivalentes"
-            value={datos.equivalentes}
-            onChange={cambiar}
-            maxLength={500}
-            autoComplete="off"
-            ayuda="Separados por coma. El cliente puede buscar por cualquiera."
-            opcional
-          />
-        </div>
-      ) : null}
+          </aside>
 
-      <div className="space-y-2">
-        <div>
-          <p className="text-sm font-medium">Aplica a</p>
-          <p className="text-xs text-muted-foreground">Para qué le sirve. El asistente IA solo lo ofrece a clientes con estos datos.</p>
-        </div>
-        <AplicaA valor={datos.aplica_a} alCambiar={(aplica_a) => setDatos((actual) => ({ ...actual, aplica_a }))} />
-      </div>
+          <div className="min-w-0 space-y-5">
+            <Seccion titulo="Datos básicos">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Campo etiqueta="Nombre" name="nombre" value={datos.nombre} onChange={cambiar} maxLength={150} autoComplete="off" required />
+                </div>
+                <CampoSelect etiqueta="Familia" name="id_familia" value={datos.id_familia ?? ''} onChange={cambiar}>
+                  <option value="">Sin familia</option>
+                  {familias.map((familia) => (
+                    <option key={familia.id} value={familia.id}>
+                      {familia.nombre}
+                    </option>
+                  ))}
+                </CampoSelect>
+                <Campo
+                  etiqueta={esServicio ? 'Código / referencia' : 'Código SKU'}
+                  name="codigo"
+                  value={datos.codigo}
+                  onChange={cambiar}
+                  maxLength={60}
+                  autoComplete="off"
+                  opcional
+                />
+                {!esServicio ? <Campo etiqueta="Marca" name="marca" value={datos.marca} onChange={cambiar} maxLength={80} autoComplete="off" opcional /> : null}
+                <div className="grid gap-2 sm:col-span-2">
+                  <Label htmlFor="resumen-producto">
+                    Resumen <span className="font-normal text-muted-foreground">(opcional)</span>
+                  </Label>
+                  <Input
+                    id="resumen-producto"
+                    name="resumen"
+                    value={datos.resumen}
+                    onChange={cambiar}
+                    maxLength={180}
+                    autoComplete="off"
+                    placeholder="Una línea que se ve en el catálogo"
+                    className="h-10"
+                  />
+                </div>
+                <div className="grid gap-2 sm:col-span-2">
+                  <Label htmlFor="descripcion-producto">
+                    Descripción <span className="font-normal text-muted-foreground">(opcional)</span>
+                  </Label>
+                  <textarea
+                    id="descripcion-producto"
+                    name="descripcion"
+                    rows={3}
+                    value={datos.descripcion}
+                    onChange={cambiar}
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none"
+                  />
+                </div>
+              </div>
+            </Seccion>
 
-      <div className="space-y-3">
-        <div>
-          <p className="text-sm font-medium">Datos extra</p>
-          <p className="text-xs text-muted-foreground">{esServicio ? 'Duración, modalidad, cobertura…' : 'Color, material, garantía…'}</p>
-        </div>
-        {datos.detalles.map((detalle, indice) => (
-          <div key={indice} className="flex items-center gap-2">
-            <Input
-              className="h-10"
-              placeholder="Nombre"
-              value={detalle.nombre}
-              onChange={(evento) =>
-                setDatos((actual) => ({
-                  ...actual,
-                  detalles: actual.detalles.map((item, posicion) => (posicion === indice ? { ...item, nombre: evento.target.value } : item)),
-                }))
-              }
-              maxLength={60}
-            />
-            <Input
-              className="h-10"
-              placeholder="Valor"
-              value={detalle.valor}
-              onChange={(evento) =>
-                setDatos((actual) => ({
-                  ...actual,
-                  detalles: actual.detalles.map((item, posicion) => (posicion === indice ? { ...item, valor: evento.target.value } : item)),
-                }))
-              }
-              maxLength={200}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Quitar"
-              onClick={() => setDatos((actual) => ({ ...actual, detalles: actual.detalles.filter((_, posicion) => posicion !== indice) }))}
-            >
-              <X />
-            </Button>
+            <Seccion titulo={esServicio ? 'Precio' : 'Precio y stock'}>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Campo
+                  etiqueta="Precio"
+                  name="precio"
+                  value={datos.precio}
+                  onChange={cambiar}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  ayuda="Vacío = a consultar"
+                  opcional
+                />
+                <Campo
+                  etiqueta="Precio oferta"
+                  name="precio_oferta"
+                  value={datos.precio_oferta}
+                  onChange={cambiar}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  opcional
+                />
+                <CampoSelect etiqueta="Moneda" name="moneda" value={datos.moneda} onChange={cambiar}>
+                  {MONEDAS.map((moneda) => (
+                    <option key={moneda.valor} value={moneda.valor}>
+                      {moneda.nombre}
+                    </option>
+                  ))}
+                </CampoSelect>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="unidad-item">Unidad de medida</Label>
+                  {unidadLibre ? (
+                    <div className="flex gap-2">
+                      <Input
+                        id="unidad-item"
+                        name="unidad"
+                        value={datos.unidad}
+                        onChange={cambiar}
+                        maxLength={30}
+                        placeholder={esServicio ? 'ej. sesión' : 'ej. kg'}
+                        autoComplete="off"
+                      />
+                      <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setUnidadLibre(false)}>
+                        Lista
+                      </Button>
+                    </div>
+                  ) : (
+                    <select
+                      id="unidad-item"
+                      value={unidades.includes(datos.unidad) ? datos.unidad : unidades[0]}
+                      onChange={(evento) => {
+                        if (evento.target.value === '__otra') {
+                          setUnidadLibre(true)
+                          return
+                        }
+                        setDatos((actual) => ({ ...actual, unidad: evento.target.value }))
+                      }}
+                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none"
+                    >
+                      {unidades.map((unidad) => (
+                        <option key={unidad} value={unidad}>
+                          {unidad}
+                        </option>
+                      ))}
+                      <option value="__otra">Otra…</option>
+                    </select>
+                  )}
+                  <p className="text-xs text-muted-foreground">Se muestra junto al precio: S/ 50 / {datos.unidad || 'unidad'}</p>
+                </div>
+
+                {!esServicio ? (
+                  <Campo
+                    etiqueta="Stock (unidades)"
+                    name="stock"
+                    value={datos.stock}
+                    onChange={cambiar}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    ayuda="Vacío = no lo controlas y vale la disponibilidad"
+                    opcional
+                  />
+                ) : null}
+                <CampoSelect etiqueta="Disponibilidad" name="disponibilidad" value={datos.disponibilidad} onChange={cambiar}>
+                  <option value="disponible">Disponible</option>
+                  <option value="agotado">Agotado</option>
+                  <option value="pedido">A pedido</option>
+                </CampoSelect>
+              </div>
+            </Seccion>
+
+            {!esServicio ? (
+              <Seccion titulo="Venta por mayor y códigos" descripcion="Lo usa el asistente IA para cotizar.">
+                <div className="space-y-4">
+                  <label className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5">
+                    <span>
+                      <span className="block text-sm font-medium">Se vende por mayor</span>
+                      <span className="text-xs text-muted-foreground">El asistente da este precio y el stock real solo si el cliente pide por mayor.</span>
+                    </span>
+                    <Switch checked={datos.vende_mayor} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, vende_mayor: valor }))} />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    {datos.vende_mayor ? (
+                      <>
+                        <Campo
+                          etiqueta="Precio por mayor"
+                          name="precio_mayor"
+                          value={datos.precio_mayor}
+                          onChange={cambiar}
+                          inputMode="decimal"
+                          autoComplete="off"
+                        />
+                        <Campo
+                          etiqueta="Desde (unidades)"
+                          name="mayor_desde"
+                          value={datos.mayor_desde}
+                          onChange={cambiar}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          opcional
+                        />
+                      </>
+                    ) : null}
+                    <div className={cn(datos.vende_mayor ? 'sm:col-span-1' : 'sm:col-span-3')}>
+                      <Campo
+                        etiqueta="Códigos equivalentes"
+                        name="equivalentes"
+                        value={datos.equivalentes}
+                        onChange={cambiar}
+                        maxLength={500}
+                        autoComplete="off"
+                        placeholder="54402-0K050, W610/6"
+                        ayuda="Separados por coma."
+                        opcional
+                      />
+                    </div>
+                  </div>
+                </div>
+              </Seccion>
+            ) : null}
+
+            <Seccion titulo="Aplica a" descripcion="Para qué le sirve. El asistente IA solo lo ofrece a clientes con estos datos.">
+              <AplicaA valor={datos.aplica_a} alCambiar={(aplica_a) => setDatos((actual) => ({ ...actual, aplica_a }))} />
+            </Seccion>
+
+            <details className="group rounded-xl border" open={datos.variantes.length > 0 || datos.detalles.length > 0}>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
+                <span>
+                  Más detalles <span className="font-normal text-muted-foreground">(opcional · {esServicio ? 'datos extra' : 'variantes y datos extra'})</span>
+                </span>
+                <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-5 border-t px-4 py-4">
+                {!esServicio ? (
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-sm font-medium">Variantes</p>
+                      <p className="text-xs text-muted-foreground">Ej. Talla → S, M, L</p>
+                    </div>
+                    {datos.variantes.map((variante, indice) => (
+                      <div key={indice} className="flex items-center gap-2">
+                        <Input
+                          className="h-10 sm:w-40"
+                          placeholder="Nombre"
+                          value={variante.nombre}
+                          maxLength={40}
+                          onChange={(evento) =>
+                            setDatos((actual) => ({
+                              ...actual,
+                              variantes: actual.variantes.map((item, posicion) => (posicion === indice ? { ...item, nombre: evento.target.value } : item)),
+                            }))
+                          }
+                        />
+                        <Input
+                          className="h-10"
+                          placeholder="Opciones separadas por coma"
+                          value={textoOpciones[indice] ?? ''}
+                          onChange={(evento) =>
+                            setTextoOpciones((actual) => {
+                              const copia = [...actual]
+                              copia[indice] = evento.target.value
+                              return copia
+                            })
+                          }
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Quitar"
+                          onClick={() => {
+                            setDatos((actual) => ({ ...actual, variantes: actual.variantes.filter((_, posicion) => posicion !== indice) }))
+                            setTextoOpciones((actual) => actual.filter((_, posicion) => posicion !== indice))
+                          }}
+                        >
+                          <X />
+                        </Button>
+                      </div>
+                    ))}
+                    {datos.variantes.length < MAX_VARIANTES ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDatos((actual) => ({ ...actual, variantes: [...actual.variantes, { nombre: '', opciones: [] }] }))
+                          setTextoOpciones((actual) => [...actual, ''])
+                        }}
+                      >
+                        <Plus />
+                        Agregar variante
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-sm font-medium">Datos extra</p>
+                    <p className="text-xs text-muted-foreground">{esServicio ? 'Duración, modalidad, cobertura…' : 'Color, material, garantía…'}</p>
+                  </div>
+                  {datos.detalles.map((detalle, indice) => (
+                    <div key={indice} className="flex items-center gap-2">
+                      <Input
+                        className="h-10"
+                        placeholder="Nombre"
+                        value={detalle.nombre}
+                        onChange={(evento) =>
+                          setDatos((actual) => ({
+                            ...actual,
+                            detalles: actual.detalles.map((item, posicion) => (posicion === indice ? { ...item, nombre: evento.target.value } : item)),
+                          }))
+                        }
+                        maxLength={60}
+                      />
+                      <Input
+                        className="h-10"
+                        placeholder="Valor"
+                        value={detalle.valor}
+                        onChange={(evento) =>
+                          setDatos((actual) => ({
+                            ...actual,
+                            detalles: actual.detalles.map((item, posicion) => (posicion === indice ? { ...item, valor: evento.target.value } : item)),
+                          }))
+                        }
+                        maxLength={200}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Quitar"
+                        onClick={() => setDatos((actual) => ({ ...actual, detalles: actual.detalles.filter((_, posicion) => posicion !== indice) }))}
+                      >
+                        <X />
+                      </Button>
+                    </div>
+                  ))}
+                  {datos.detalles.length < MAX_DETALLES ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDatos((actual) => ({ ...actual, detalles: [...actual.detalles, { nombre: '', valor: '' }] }))}
+                    >
+                      <Plus />
+                      Agregar dato
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </details>
           </div>
-        ))}
-        {datos.detalles.length < MAX_DETALLES ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDatos((actual) => ({ ...actual, detalles: [...actual.detalles, { nombre: '', valor: '' }] }))}
-          >
-            <Plus />
-            Agregar dato
-          </Button>
-        ) : null}
+        </div>
       </div>
 
-      <PieFormulario cargando={guardar.isPending} etiqueta={producto ? 'Guardar' : esServicio ? 'Crear servicio' : 'Crear producto'} alCerrar={alCerrar} />
+      <div className="border-t bg-muted/30 px-5 py-3 sm:px-6">
+        <PieFormulario cargando={guardar.isPending} etiqueta={producto ? 'Guardar' : esServicio ? 'Crear servicio' : 'Crear producto'} alCerrar={alCerrar} />
+      </div>
     </form>
+  )
+}
+
+function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: ReactNode }) {
+  return (
+    <section className="rounded-xl border p-4">
+      <div className="mb-4">
+        <h3 className="text-sm font-semibold">{titulo}</h3>
+        {descripcion ? <p className="mt-0.5 text-xs text-muted-foreground">{descripcion}</p> : null}
+      </div>
+      {children}
+    </section>
   )
 }
 

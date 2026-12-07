@@ -1730,8 +1730,11 @@ export async function eliminarReferenciaIa(id: number): Promise<void> {
   await solicitar(`${RUTA_IA}/referencias/${id}`, { method: 'DELETE', conToken: true })
 }
 
-export async function importarReferenciasIa(csv: string): Promise<ResultadoImportacionIa> {
-  const respuesta = await solicitar(`${RUTA_IA}/referencias/importar`, { method: 'POST', cuerpo: { csv }, conToken: true })
+/** Excel (.xlsx) o CSV. */
+export async function importarReferenciasIa(archivo: File): Promise<ResultadoImportacionIa> {
+  const formulario = new FormData()
+  formulario.append('archivo', archivo)
+  const respuesta = await solicitar(`${RUTA_IA}/referencias/importar`, { method: 'POST', formulario, conToken: true })
   return respuesta.data as ResultadoImportacionIa
 }
 
@@ -2034,6 +2037,23 @@ export async function cambiarEstadoProducto(id: number, activo: boolean): Promis
 
 export async function eliminarProducto(id: number): Promise<void> {
   await solicitar(`${RUTA_CATALOGO}/productos/${id}`, { method: 'DELETE', conToken: true })
+}
+
+export type ResultadoImportacionCatalogo = {
+  creados: number
+  actualizados: number
+  familias_creadas: number
+  omitidos: number
+  errores: string[]
+}
+
+/** Excel (.xlsx) o CSV con productos; crea las familias que falten. */
+export async function importarProductos(archivo: File, actualizar: boolean): Promise<ResultadoImportacionCatalogo> {
+  const formulario = new FormData()
+  formulario.append('archivo', archivo)
+  formulario.append('actualizar', actualizar ? '1' : '0')
+  const respuesta = await solicitar(`${RUTA_CATALOGO}/productos/importar`, { method: 'POST', formulario, conToken: true })
+  return respuesta.data as ResultadoImportacionCatalogo
 }
 
 export async function subirImagenProducto(archivo: File): Promise<string> {
