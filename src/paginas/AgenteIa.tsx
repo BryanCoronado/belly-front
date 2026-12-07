@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, BookOpen, Bot, LoaderCircle, MessagesSquare, Plus, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { guardarAgenteIa, leerAgenteIa, leerEstadoIa, type EstadoIa, type ResumenAgenteIa } from '@/api'
+import { guardarAgenteIa, leerAgenteIa, leerEstadoIa, type CampoIa, type EstadoIa, type ResumenAgenteIa } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Campo } from '@/components/Campo'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from '@/components/ui/skeleton'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { cn } from '@/lib/utils'
+import { BaseReferencias } from './agente-ia/BaseReferencias'
 import { ChatPrueba } from './agente-ia/ChatPrueba'
 import { CLAVE_IA, claveAgente, errorDeNombre } from './agente-ia/claves'
 import { ConexionOpenAi } from './agente-ia/ConexionOpenAi'
@@ -26,6 +27,18 @@ const PESTANAS = [
 type Pestana = (typeof PESTANAS)[number]['id']
 
 const MAX_AGENTES = 10
+
+/** Datos que piden los asistentes con herramientas, sin repetir. */
+function camposDe(agentes: ResumenAgenteIa[]): CampoIa[] {
+  const campos = new Map<string, CampoIa>()
+  for (const agente of agentes) {
+    if (!agente.herramientas.activo) continue
+    for (const campo of agente.herramientas.campos) {
+      if (!campos.has(campo.clave)) campos.set(campo.clave, campo)
+    }
+  }
+  return [...campos.values()]
+}
 
 export function AgenteIa() {
   const estado = useQuery({ queryKey: CLAVE_IA, queryFn: leerEstadoIa })
@@ -89,6 +102,8 @@ export function AgenteIa() {
               </div>
             )}
           </div>
+
+          <BaseReferencias campos={camposDe(agentes)} pendientes={estado.data.pendientes} />
         </>
       )}
 
@@ -176,6 +191,7 @@ function DetalleAgente({ id, estado, alEliminar }: { id: number; estado: EstadoI
           <FormularioAgente
             agente={detalle.data}
             modelos={estado.modelos}
+            plantillas={estado.plantillas}
             otrosNombres={estado.agentes.filter((a) => a.id !== id).map((a) => a.nombre)}
             alEliminar={alEliminar}
           />

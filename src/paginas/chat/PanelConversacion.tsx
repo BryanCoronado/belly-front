@@ -37,6 +37,7 @@ import { aFormatoWhatsapp } from './textoWhatsapp'
 import { Redactor, type CitaRedactor, type EnvioRedactor } from './Redactor'
 import { AvatarWa, IconoBuscar, IconoLista, IconoLlamar, IconoMenu, IconoPlantilla } from './iconosWa'
 import { ResumenBot } from './ResumenBot'
+import { ResumenIa } from './ResumenIa'
 
 const ESTADO_FINALIZADA = 2
 const DISTANCIA_PEGADO_ABAJO = 120
@@ -330,6 +331,7 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
       ) : null}
 
       {chat ? <ResumenBot key={`bot-${idConversacion}`} idConversacion={idConversacion} totalMensajes={mensajes.data?.length ?? 0} /> : null}
+      {chat ? <ResumenIa key={`ia-${idConversacion}`} idConversacion={idConversacion} totalMensajes={mensajes.data?.length ?? 0} /> : null}
 
       <ListaMensajes
         key={`mensajes-${idConversacion}`}

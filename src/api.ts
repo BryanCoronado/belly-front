@@ -1571,7 +1571,29 @@ export type AgenteIa = {
   palabras_traspaso: string[]
   mensaje_traspaso: string
   temperatura: number
+  herramientas: HerramientasIa
 }
+
+export type TipoCampoIa = 'identificador' | 'dato'
+export type FormatoCampoIa = 'texto' | 'numero' | 'placa' | 'vin'
+
+export type CampoIa = { clave: string; etiqueta: string; tipo: TipoCampoIa; formato: FormatoCampoIa; prefijo: number | null }
+
+export type HerramientasIa = {
+  activo: boolean
+  campos: CampoIa[]
+  leer_fotos: boolean
+  enviar_fotos: boolean
+  stock_visible: boolean
+  venta_mayor: boolean
+  registrar_faltantes: boolean
+  nombre_faltantes: string
+  mensaje_sin_resultado: string
+  mensaje_solo_menor: string
+  mensaje_compra: string
+}
+
+export type PlantillaIa = { nombre: string; descripcion: string; config: HerramientasIa }
 
 export type ResumenAgenteIa = AgenteIa & { conocimientos: number; atendidos_hoy: number }
 
@@ -1581,11 +1603,63 @@ export type DetalleAgenteIa = AgenteIa & { conocimiento: FichaConocimiento[] }
 
 export type DatosAgenteIa = Omit<AgenteIa, 'id'>
 
-export type EstadoIa = { conexion: ConexionIa; agentes: ResumenAgenteIa[]; modelos: string[]; tonos: TonoAgente[] }
+export type EstadoIa = {
+  conexion: ConexionIa
+  agentes: ResumenAgenteIa[]
+  modelos: string[]
+  tonos: TonoAgente[]
+  plantillas: Record<string, PlantillaIa>
+  pendientes: number
+}
 
-export type LineaCharla = { rol: 'cliente' | 'asistente'; texto: string }
+/** foto_id identifica una foto del chat de prueba; imagen (data URL) solo va la primera vez. */
+export type LineaCharla = { rol: 'cliente' | 'asistente'; texto: string; foto_id?: string; imagen?: string }
 
-export type RespuestaPruebaIa = { respuesta: string | null; traspaso: string | null }
+/** Lo que el asistente fue sabiendo en el chat de prueba; se devuelve tal cual en el siguiente mensaje. */
+export type ContextoIa = Record<string, unknown>
+
+export type ResumenAtencionIa = {
+  datos: { etiqueta: string; valor: string }[]
+  fuente: string | null
+  busca: string | null
+  cotizados: { id: number; nombre: string; marca?: string; precio: string; tipo_venta: string }[]
+  pedido: { producto: string; precio: string; tipo_venta: string; cantidad: string } | null
+  motivo: string | null
+  tipo: string | null
+}
+
+export type RespuestaPruebaIa = {
+  respuesta: string | null
+  traspaso: string | null
+  fotos: { url: string; texto: string }[]
+  lecturas: Record<string, string>
+  registro: string[]
+  contexto: ContextoIa
+  resumen: ResumenAtencionIa | null
+}
+
+export type ResumenChatIa = ResumenAtencionIa & { agente: string; estado: string; actualizado: string | null }
+
+export type ReferenciaIa = { id: number; campo: string; valor: string; datos: Record<string, string>; actualizado: string | null }
+
+export type ListaReferenciasIa = { filas: ReferenciaIa[]; total: number; por_pagina: number; campos: CampoIa[] }
+
+export type EstadoPendienteIa = 'pendiente' | 'registrado' | 'descartado'
+
+export type PendienteIa = {
+  id: number
+  id_conversacion: number | null
+  fecha: string
+  telefono: string | null
+  cliente: string | null
+  campo: string
+  valor: string
+  datos: Record<string, string>
+  busca: string | null
+  estado: EstadoPendienteIa
+}
+
+export type ResultadoImportacionIa = { nuevos: number; actualizados: number; errores: number; detalle_errores: string[] }
 
 export async function leerEstadoIa(): Promise<EstadoIa> {
   const respuesta = await solicitar(RUTA_IA, { method: 'GET', conToken: true })
@@ -1637,9 +1711,46 @@ export async function eliminarFichaConocimiento(idAgente: number, id: number): P
   return (respuesta.data as FichaConocimiento[] | undefined) ?? []
 }
 
-export async function probarAgenteIa(id: number, charla: LineaCharla[]): Promise<RespuestaPruebaIa> {
-  const respuesta = await solicitar(`${RUTA_IA}/agentes/${id}/probar`, { method: 'POST', cuerpo: { charla }, conToken: true })
+export async function probarAgenteIa(id: number, charla: LineaCharla[], contexto: ContextoIa | null): Promise<RespuestaPruebaIa> {
+  const respuesta = await solicitar(`${RUTA_IA}/agentes/${id}/probar`, { method: 'POST', cuerpo: { charla, contexto }, conToken: true })
   return respuesta.data as RespuestaPruebaIa
+}
+
+export async function leerReferenciasIa(q: string, pagina: number): Promise<ListaReferenciasIa> {
+  const params = new URLSearchParams({ q, pagina: String(pagina) })
+  const respuesta = await solicitar(`${RUTA_IA}/referencias?${params}`, { method: 'GET', conToken: true })
+  return respuesta.data as ListaReferenciasIa
+}
+
+export async function guardarReferenciaIa(datos: { campo: string; valor: string; datos: Record<string, string> }): Promise<void> {
+  await solicitar(`${RUTA_IA}/referencias`, { method: 'POST', cuerpo: datos, conToken: true })
+}
+
+export async function eliminarReferenciaIa(id: number): Promise<void> {
+  await solicitar(`${RUTA_IA}/referencias/${id}`, { method: 'DELETE', conToken: true })
+}
+
+export async function importarReferenciasIa(csv: string): Promise<ResultadoImportacionIa> {
+  const respuesta = await solicitar(`${RUTA_IA}/referencias/importar`, { method: 'POST', cuerpo: { csv }, conToken: true })
+  return respuesta.data as ResultadoImportacionIa
+}
+
+export async function leerPendientesIa(estado: EstadoPendienteIa): Promise<PendienteIa[]> {
+  const respuesta = await solicitar(`${RUTA_IA}/pendientes?estado=${estado}`, { method: 'GET', conToken: true })
+  return (respuesta.data as PendienteIa[] | undefined) ?? []
+}
+
+export async function registrarPendienteIa(id: number, datos: Record<string, string>): Promise<void> {
+  await solicitar(`${RUTA_IA}/pendientes/${id}/registrar`, { method: 'POST', cuerpo: { datos }, conToken: true })
+}
+
+export async function descartarPendienteIa(id: number): Promise<void> {
+  await solicitar(`${RUTA_IA}/pendientes/${id}/descartar`, { method: 'POST', cuerpo: {}, conToken: true })
+}
+
+export async function leerResumenIa(idConversacion: number): Promise<ResumenChatIa | null> {
+  const respuesta = await solicitar(`${RUTA_IA}/conversaciones/${idConversacion}/resumen`, { method: 'GET', conToken: true })
+  return (respuesta.data as ResumenChatIa | null | undefined) ?? null
 }
 
 const RUTA_CATALOGO = '/v1/catalogo'
@@ -1683,6 +1794,12 @@ export type Producto = {
   visible_catalogo: boolean
   orden: number
   activo: boolean
+  stock: number | null
+  vende_mayor: boolean
+  precio_mayor: number | null
+  mayor_desde: number | null
+  equivalentes: string | null
+  aplica_a: Record<string, string>[]
 }
 
 export type DatosFamilia = { nombre: string; descripcion: string; imagen_url: string }
@@ -1707,6 +1824,12 @@ export type DatosProducto = {
   detalles: DetalleProducto[]
   variantes: VarianteProducto[]
   etiqueta: string
+  stock: string
+  vende_mayor: boolean
+  precio_mayor: string
+  mayor_desde: string
+  equivalentes: string
+  aplica_a: Record<string, string>[]
 }
 
 export type BannerVitrina = {

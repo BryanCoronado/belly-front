@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, Save, Trash2 } from 'lucide-react'
-import { eliminarAgenteIa, guardarAgenteIa, type DatosAgenteIa, type DetalleAgenteIa, type TonoAgente } from '@/api'
+import { eliminarAgenteIa, guardarAgenteIa, type DatosAgenteIa, type DetalleAgenteIa, type PlantillaIa, type TonoAgente } from '@/api'
 import { Campo } from '@/components/Campo'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { avisoError, avisoExito } from '@/lib/avisos'
 import { cn } from '@/lib/utils'
 import { Interruptor, Numero, Palabras, Seleccion } from '../automatizacion/controles'
 import { CLASE_AREA, CLAVE_IA, MODELOS, TONOS, claveAgente, errorDeNombre } from './claves'
+import { Herramientas } from './Herramientas'
 
 const EJEMPLO_INSTRUCCIONES = `Ejemplo:
 - Saluda y pregunta el nombre del cliente.
@@ -28,17 +29,19 @@ function datosDe(agente: DetalleAgenteIa): DatosAgenteIa {
     palabras_traspaso: agente.palabras_traspaso,
     mensaje_traspaso: agente.mensaje_traspaso,
     temperatura: agente.temperatura,
+    herramientas: agente.herramientas,
   }
 }
 
 type FormularioAgenteProps = {
   agente: DetalleAgenteIa
   modelos: string[]
+  plantillas: Record<string, PlantillaIa>
   otrosNombres: string[]
   alEliminar: () => void
 }
 
-export function FormularioAgente({ agente, modelos, otrosNombres, alEliminar }: FormularioAgenteProps) {
+export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, alEliminar }: FormularioAgenteProps) {
   const cliente = useQueryClient()
   const [datos, setDatos] = useState<DatosAgenteIa>(() => datosDe(agente))
   const [guardados, setGuardados] = useState(() => JSON.stringify(datosDe(agente)))
@@ -160,14 +163,18 @@ export function FormularioAgente({ agente, modelos, otrosNombres, alEliminar }: 
         ) : null}
       </div>
 
-      <div className="rounded-xl border p-3">
-        <Interruptor
-          etiqueta="Usar mi catálogo de productos"
-          ayuda="Puede responder con los productos, precios y detalles que cargaste en Productos."
-          valor={datos.usar_catalogo}
-          alCambiar={(usar_catalogo) => poner({ usar_catalogo })}
-        />
-      </div>
+      <Herramientas valor={datos.herramientas} plantillas={plantillas} alCambiar={(herramientas) => poner({ herramientas })} />
+
+      {!datos.herramientas.activo ? (
+        <div className="rounded-xl border p-3">
+          <Interruptor
+            etiqueta="Usar mi catálogo de productos"
+            ayuda="Puede responder con los productos, precios y detalles que cargaste en Productos."
+            valor={datos.usar_catalogo}
+            alCambiar={(usar_catalogo) => poner({ usar_catalogo })}
+          />
+        </div>
+      ) : null}
 
       <fieldset className="space-y-4 rounded-xl border p-4">
         <legend className="px-1 text-sm font-semibold">Cuándo pasa el chat a una persona</legend>

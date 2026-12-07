@@ -44,6 +44,7 @@ import { avisoError, avisoExito } from '@/lib/avisos'
 import { urlMedia } from '@/lib/media'
 import { cn } from '@/lib/utils'
 import { esAdministrador, leerSesion } from '@/sesion'
+import { AplicaA } from './productos/AplicaA'
 
 const CLAVE_FAMILIAS = ['catalogo-familias']
 const CLAVE_PRODUCTOS = ['catalogo-productos']
@@ -88,6 +89,12 @@ const VACIO_PRODUCTO: DatosProducto = {
   detalles: [],
   variantes: [],
   etiqueta: '',
+  stock: '',
+  vende_mayor: false,
+  precio_mayor: '',
+  mayor_desde: '',
+  equivalentes: '',
+  aplica_a: [],
 }
 
 type FiltroTipo = 'todos' | TipoItemCatalogo
@@ -759,6 +766,12 @@ function FormularioProducto({
         detalles: producto.detalles ?? [],
         variantes: (producto.variantes ?? []).map((variante) => ({ ...variante })),
         etiqueta: producto.etiqueta ?? '',
+        stock: producto.stock === null || producto.stock === undefined ? '' : String(producto.stock),
+        vende_mayor: Boolean(producto.vende_mayor),
+        precio_mayor: producto.precio_mayor === null || producto.precio_mayor === undefined ? '' : String(producto.precio_mayor),
+        mayor_desde: producto.mayor_desde === null || producto.mayor_desde === undefined ? '' : String(producto.mayor_desde),
+        equivalentes: producto.equivalentes ?? '',
+        aplica_a: producto.aplica_a ?? [],
       }
     }
     return {
@@ -795,6 +808,7 @@ function FormularioProducto({
                 .filter(Boolean),
             }))
             .filter((variante) => variante.nombre && variante.opciones.length > 0),
+          aplica_a: datos.aplica_a.filter((fila) => Object.values(fila).some((v) => v.trim() !== '')),
         },
         producto?.id,
       ),
@@ -1023,6 +1037,18 @@ function FormularioProducto({
           <p className="text-xs text-muted-foreground">Se muestra junto al precio: S/ 50 / {datos.unidad || 'unidad'}</p>
         </div>
 
+        {!esServicio ? (
+          <Campo
+            etiqueta="Stock (unidades)"
+            name="stock"
+            value={datos.stock}
+            onChange={cambiar}
+            inputMode="numeric"
+            autoComplete="off"
+            ayuda="Vacío = no lo controlas y vale la disponibilidad"
+            opcional
+          />
+        ) : null}
         <CampoSelect etiqueta="Disponibilidad" name="disponibilidad" value={datos.disponibilidad} onChange={cambiar}>
           <option value="disponible">Disponible</option>
           <option value="agotado">Agotado</option>
@@ -1125,6 +1151,42 @@ function FormularioProducto({
           ) : null}
         </div>
       ) : null}
+
+      {!esServicio ? (
+        <div className="space-y-3 rounded-lg border p-3">
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-medium">Se vende por mayor</span>
+              <span className="text-xs text-muted-foreground">El asistente IA da este precio y el stock real solo si el cliente pide por mayor.</span>
+            </span>
+            <Switch checked={datos.vende_mayor} onCheckedChange={(valor) => setDatos((actual) => ({ ...actual, vende_mayor: valor }))} />
+          </label>
+          {datos.vende_mayor ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo etiqueta="Precio por mayor" name="precio_mayor" value={datos.precio_mayor} onChange={cambiar} inputMode="decimal" autoComplete="off" />
+              <Campo etiqueta="Desde (unidades)" name="mayor_desde" value={datos.mayor_desde} onChange={cambiar} inputMode="numeric" autoComplete="off" opcional />
+            </div>
+          ) : null}
+          <Campo
+            etiqueta="Códigos equivalentes"
+            name="equivalentes"
+            value={datos.equivalentes}
+            onChange={cambiar}
+            maxLength={500}
+            autoComplete="off"
+            ayuda="Separados por coma. El cliente puede buscar por cualquiera."
+            opcional
+          />
+        </div>
+      ) : null}
+
+      <div className="space-y-2">
+        <div>
+          <p className="text-sm font-medium">Aplica a</p>
+          <p className="text-xs text-muted-foreground">Para qué le sirve. El asistente IA solo lo ofrece a clientes con estos datos.</p>
+        </div>
+        <AplicaA valor={datos.aplica_a} alCambiar={(aplica_a) => setDatos((actual) => ({ ...actual, aplica_a }))} />
+      </div>
 
       <div className="space-y-3">
         <div>
