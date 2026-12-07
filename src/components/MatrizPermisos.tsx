@@ -34,8 +34,10 @@ export function MatrizPermisos({
   onCambiar: (permisos: PermisoRol[]) => void
   whatsappConectado: boolean
 }) {
-  const permisos = todos.filter((permiso) => !permiso.solo_admin)
-  const bloqueado = (permiso: PermisoRol) => Boolean(permiso.requiere_whatsapp) && !whatsappConectado
+  const permisos = todos
+  const bloqueado = (permiso: PermisoRol) => Boolean(permiso.solo_admin) || (Boolean(permiso.requiere_whatsapp) && !whatsappConectado)
+  const motivoBloqueo = (permiso: PermisoRol) =>
+    permiso.solo_admin ? 'Solo administrador' : Boolean(permiso.requiere_whatsapp) && !whatsappConectado ? 'Requiere WhatsApp' : null
   const hayBloqueados = permisos.some(bloqueado)
   const grupos = agrupar(permisos)
   const hijosDe = (id: number) => permisos.filter((permiso) => permiso.id_padre === id)
@@ -78,7 +80,7 @@ export function MatrizPermisos({
 
   return (
     <div className="space-y-2">
-      {hayBloqueados ? (
+          {hayBloqueados && !whatsappConectado ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
           <Smartphone className="size-4 shrink-0" />
           <p className="flex-1">Sin WhatsApp conectado, los permisos de atención están bloqueados.</p>
@@ -132,7 +134,9 @@ export function MatrizPermisos({
                     modulo={modulo}
                     hijos={hijosDe(modulo.id)}
                     bloqueado={bloqueado(modulo)}
+                    motivo={motivoBloqueo(modulo)}
                     hijoBloqueado={bloqueado}
+                    motivoHijo={motivoBloqueo}
                     alCambiarAcceso={(valor) => cambiarAcceso(modulo, valor)}
                     alCambiarAccion={(campo, valor) => cambiarAccion(modulo.id, campo, valor)}
                     alCambiarSubpermiso={cambiarSubpermiso}
@@ -151,13 +155,15 @@ type PropsFila = {
   modulo: PermisoRol
   hijos: PermisoRol[]
   bloqueado: boolean
+  motivo: string | null
   hijoBloqueado: (hijo: PermisoRol) => boolean
+  motivoHijo: (hijo: PermisoRol) => string | null
   alCambiarAcceso: (valor: boolean) => void
   alCambiarAccion: (campo: CampoAccion, valor: boolean) => void
   alCambiarSubpermiso: (id: number, valor: boolean) => void
 }
 
-function FilaModulo({ modulo, hijos, bloqueado, hijoBloqueado, alCambiarAcceso, alCambiarAccion, alCambiarSubpermiso }: PropsFila) {
+function FilaModulo({ modulo, hijos, bloqueado, motivo, hijoBloqueado, motivoHijo, alCambiarAcceso, alCambiarAccion, alCambiarSubpermiso }: PropsFila) {
   const tieneAcceso = activo(modulo)
   const editable = tieneAcceso && !bloqueado
   const nombre = nombreCorto(modulo.nombre)
@@ -168,10 +174,10 @@ function FilaModulo({ modulo, hijos, bloqueado, hijoBloqueado, alCambiarAcceso, 
         <label className={cn('flex min-w-0 flex-1 items-center gap-3', bloqueado ? 'cursor-not-allowed' : 'cursor-pointer')}>
           <Switch checked={tieneAcceso} disabled={bloqueado} onCheckedChange={alCambiarAcceso} aria-label={`Acceso a ${nombre}`} />
           <span className={cn('truncate text-sm', editable ? 'font-medium' : 'text-muted-foreground')}>{nombre}</span>
-          {bloqueado ? (
+          {motivo ? (
             <span className="flex shrink-0 items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
               <Lock className="size-3" />
-              Requiere WhatsApp
+              {motivo}
             </span>
           ) : null}
         </label>
@@ -204,8 +210,10 @@ function FilaModulo({ modulo, hijos, bloqueado, hijoBloqueado, alCambiarAcceso, 
         <div className="mt-3 ml-12 rounded-lg border border-dashed bg-white p-2">
           <p className="flex items-center gap-1.5 px-1 pb-1.5 text-xs font-medium text-muted-foreground">
             <CornerDownRight className="size-3.5" />
-            {bloqueado
-              ? 'Requiere WhatsApp'
+            {motivo === 'Solo administrador'
+              ? 'Los usa el administrador; no se asignan a este rol'
+              : motivo === 'Requiere WhatsApp'
+                ? 'Requiere WhatsApp'
               : tieneAcceso
                 ? `Dentro de ${nombre}, puede:`
                 : `Activa ${nombre} para elegir estas opciones`}
@@ -220,7 +228,7 @@ function FilaModulo({ modulo, hijos, bloqueado, hijoBloqueado, alCambiarAcceso, 
                     'flex items-center gap-2.5 rounded-md px-1.5 py-1.5',
                     hijoEditable ? 'cursor-pointer hover:bg-zinc-50' : 'cursor-not-allowed',
                   )}
-                  title={hijo.descripcion}
+                    title={motivoHijo(hijo) ?? hijo.descripcion}
                 >
                   <Switch
                     checked={tieneAcceso && activo(hijo)}

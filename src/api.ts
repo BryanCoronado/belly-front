@@ -891,6 +891,8 @@ export type PlanBelly = {
   incluye_agente_ia: boolean
   incluye?: string[]
   modulos?: ModulosPlan
+  /** Todo incluido, sin topes ni cobro; no se ofrece, lo asigna el dueño. */
+  colaborador?: boolean
   activo: boolean
   orden: number
 }
@@ -1002,6 +1004,8 @@ export type UsoPlan = {
 export type CupoEmpresa = {
   plan: PlanBelly
   uso: UsoPlan
+  /** Desde qué plan que se ofrece viene cada módulo. */
+  desde?: Partial<Record<keyof ModulosPlan, string>>
 }
 
 export type CampoAdicional =
@@ -1595,7 +1599,10 @@ export type HerramientasIa = {
 
 export type PlantillaIa = { nombre: string; descripcion: string; config: HerramientasIa }
 
-export type ResumenAgenteIa = AgenteIa & { conocimientos: number; atendidos_hoy: number }
+/** conectado: un paso del reparto lo usa · suelto: está en el lienzo pero ningún camino llega · todos: sin reparto en el plan, atiende los chats nuevos. */
+export type UsoRepartoIa = 'conectado' | 'suelto' | 'todos' | 'no'
+
+export type ResumenAgenteIa = AgenteIa & { conocimientos: number; atendidos_hoy: number; en_reparto: UsoRepartoIa }
 
 export type FichaConocimiento = { id: number; titulo: string; contenido: string; actualizado: string | null }
 
@@ -1605,6 +1612,7 @@ export type DatosAgenteIa = Omit<AgenteIa, 'id'>
 
 export type EstadoIa = {
   conexion: ConexionIa
+  reparto_en_plan: boolean
   agentes: ResumenAgenteIa[]
   modelos: string[]
   tonos: TonoAgente[]

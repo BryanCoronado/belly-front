@@ -103,14 +103,18 @@ export function EmpresasOperador() {
                   disabled={plan.isPending}
                   onChange={(evento) => plan.mutate({ id: fila.id, id_plan: Number(evento.target.value) })}
                 >
-                  {(planes.data ?? []).filter((item) => item.activo || item.id === fila.id_plan).map((item) => (
+                  {(planes.data ?? []).filter((item) => item.activo || item.colaborador || item.id === fila.id_plan).map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.nombre}
-                      {item.precio_mensual ? ` · S/${item.precio_mensual}` : ''}
+                      {item.colaborador ? ' · sin límites ni cobro' : item.precio_mensual ? ` · S/${item.precio_mensual}` : ''}
                     </option>
                   ))}
                 </select>
-                {fila.propia ? null : <EstadoCuentaTexto fila={fila} />}
+                {planes.data?.find((item) => item.id === fila.id_plan)?.colaborador ? (
+                  <p className="text-xs font-medium text-violet-700">Colaborador · todo incluido</p>
+                ) : fila.propia ? null : (
+                  <EstadoCuentaTexto fila={fila} />
+                )}
               </div>
             ),
           },

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import type { AdicionalBelly, CampoAdicional, CuentaEmpresa, PlanBelly } from '@/api'
 import { TarjetaPlan } from '@/components/TarjetaPlan'
 import { Button } from '@/components/ui/button'
-import { LIMITES_PLAN, campoAdicional, dinero, precioAdicional, queSuma } from '@/lib/adicionales'
+import { LIMITES_PLAN, campoAdicional, dinero, limiteIncluido, precioAdicional, queSuma, textoLimite } from '@/lib/adicionales'
 import { cn } from '@/lib/utils'
 import { enlaceVentas } from '@/lib/ventas'
 import { leerSesion } from '@/sesion'
@@ -309,11 +309,12 @@ function FilaAdicional({
 
 function aplica(item: AdicionalBelly, plan: PlanBelly) {
   if (item.campo === 'incluye_agente_ia') return !plan.incluye_agente_ia
-  return (plan[item.campo] ?? 0) > 0
+  return limiteIncluido(plan, item.campo) && (plan[item.campo] ?? 0) > 0
 }
 
 function motivoNoAplica(item: AdicionalBelly, plan: PlanBelly) {
   if (item.campo === 'incluye_agente_ia') return `${plan.nombre} ya trae el asistente IA`
+  if (!limiteIncluido(plan, item.campo)) return `${plan.nombre} no incluye esta función: elige un plan que la traiga`
   return `${plan.nombre} ya lo trae sin tope`
 }
 
@@ -331,12 +332,10 @@ function cuposFinales(plan: PlanBelly, adicionales: AdicionalBelly[], cantidades
       .filter((item) => item.campo === campo)
       .reduce((suma, item) => suma + item.cantidad * (cantidades[item.id] ?? 0), 0)
 
-  const cupos = LIMITES_PLAN.map(({ valor: campo, etiqueta }) => {
-    const base = plan[campo] ?? 0
-    return { etiqueta, valor: base > 0 ? (base + extra(campo)).toLocaleString('es') : 'Sin tope' }
-  })
   const ia = plan.incluye_agente_ia || extra('incluye_agente_ia') > 0
-  return [...cupos, { etiqueta: 'Asistente IA', valor: ia ? 'Sí' : 'No' }]
+  const conIa = ia && plan.modulos ? { ...plan, modulos: { ...plan.modulos, ia: true, reparto: true } } : plan
+  const cupos = LIMITES_PLAN.map(({ valor: campo, etiqueta }) => ({ etiqueta, valor: textoLimite(conIa, campo, extra(campo)) }))
+  return [...cupos, { etiqueta: 'Asistente IA y reparto', valor: ia ? 'Sí' : 'No' }]
 }
 
 function mensajePedido({

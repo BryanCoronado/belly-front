@@ -10,7 +10,7 @@ import { TablaResponsiva } from '@/components/TablaResponsiva'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { dinero, precioAdicional } from '@/lib/adicionales'
+import { dinero, limiteIncluido, precioAdicional } from '@/lib/adicionales'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { fechaSuscripcion, montoProximo, NOMBRE_ESTADO, quedanDias, rangoPeriodo } from '@/lib/suscripcion'
 import { cn } from '@/lib/utils'
@@ -46,7 +46,7 @@ function PanelCuenta() {
       ) : (
         <>
           <TuPlanHoy cuenta={consulta.data} />
-          <ArmaTuPlan key={consulta.dataUpdatedAt} cuenta={consulta.data} />
+          {consulta.data.plan.colaborador ? null : <ArmaTuPlan key={consulta.dataUpdatedAt} cuenta={consulta.data} />}
         </>
       )}
 
@@ -90,22 +90,22 @@ function TuPlanHoy({ cuenta }: { cuenta: CuentaEmpresa }) {
   const { plan, uso, total } = cuenta
   const monto = total ? (total.monto_local ?? total.monto) : (plan.precio_local ?? plan.precio_mensual)
   const moneda = total ? (total.moneda_local ?? total.moneda) : (plan.moneda_local ?? plan.moneda ?? 'PEN')
-  const contratados = (cuenta.adicionales ?? []).filter((item) => (item.contratado ?? 0) > 0)
+  const contratados = plan.colaborador ? [] : (cuenta.adicionales ?? []).filter((item) => (item.contratado ?? 0) > 0)
 
   const cupos = uso
     ? [
-        { etiqueta: 'Chats este mes', usado: uso.conversaciones, tope: plan.max_conversaciones },
-        { etiqueta: 'Personas en la empresa', usado: uso.personas, tope: plan.max_personas },
-        { etiqueta: 'Grupos', usado: uso.equipos, tope: plan.max_equipos },
-        { etiqueta: 'Flujos', usado: uso.flujos, tope: plan.max_flujos },
-        ...[
-          { etiqueta: 'Campañas masivas este mes', usado: uso.envios, tope: plan.max_envios },
-          { etiqueta: 'Plantillas de Meta', usado: uso.plantillas ?? 0, tope: plan.max_plantillas ?? 0 },
-          { etiqueta: 'Productos', usado: uso.productos ?? 0, tope: plan.max_productos ?? 0 },
-          { etiqueta: 'Familias', usado: uso.familias ?? 0, tope: plan.max_familias ?? 0 },
-          { etiqueta: 'Respuestas rápidas', usado: uso.respuestas ?? 0, tope: plan.max_respuestas ?? 0 },
-        ].filter((cupo) => cupo.tope > 0),
+        { campo: 'max_conversaciones' as const, etiqueta: 'Chats este mes', usado: uso.conversaciones, tope: plan.max_conversaciones, fijo: true },
+        { campo: 'max_personas' as const, etiqueta: 'Personas en la empresa', usado: uso.personas, tope: plan.max_personas, fijo: true },
+        { campo: 'max_equipos' as const, etiqueta: 'Grupos', usado: uso.equipos, tope: plan.max_equipos, fijo: true },
+        { campo: 'max_flujos' as const, etiqueta: 'Flujos', usado: uso.flujos, tope: plan.max_flujos, fijo: true },
+        { campo: 'max_envios' as const, etiqueta: 'Campañas masivas este mes', usado: uso.envios, tope: plan.max_envios, fijo: false },
+        { campo: 'max_plantillas' as const, etiqueta: 'Plantillas de Meta', usado: uso.plantillas ?? 0, tope: plan.max_plantillas ?? 0, fijo: false },
+        { campo: 'max_productos' as const, etiqueta: 'Productos', usado: uso.productos ?? 0, tope: plan.max_productos ?? 0, fijo: false },
+        { campo: 'max_familias' as const, etiqueta: 'Familias', usado: uso.familias ?? 0, tope: plan.max_familias ?? 0, fijo: false },
+        { campo: 'max_respuestas' as const, etiqueta: 'Respuestas rápidas', usado: uso.respuestas ?? 0, tope: plan.max_respuestas ?? 0, fijo: false },
       ]
+        .filter((cupo) => limiteIncluido(plan, cupo.campo) && (cupo.fijo || cupo.tope > 0 || plan.colaborador))
+        .map(({ etiqueta, usado, tope }) => ({ etiqueta, usado, tope }))
     : []
 
   return (
@@ -122,10 +122,16 @@ function TuPlanHoy({ cuenta }: { cuenta: CuentaEmpresa }) {
         </div>
         <div>
           <h2 className="font-heading text-4xl font-bold tracking-[-0.04em]">{plan.nombre}</h2>
-          <p className="mt-1 text-lg font-semibold tabular-nums">
-            {monto ? `${dinero(monto, moneda, 2)} al mes` : 'Gratis'}
-          </p>
-          <CicloSuscripcion cuenta={cuenta.estado_cuenta} />
+          {plan.colaborador ? (
+            <p className="mt-2 rounded-xl bg-violet-50 p-3 text-sm text-violet-800">
+              Eres colaborador de Belly: tienes todo lo que ofrecemos, sin límites y sin cobro mensual.
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-lg font-semibold tabular-nums">{monto ? `${dinero(monto, moneda, 2)} al mes` : 'Gratis'}</p>
+              <CicloSuscripcion cuenta={cuenta.estado_cuenta} />
+            </>
+          )}
           {plan.descripcion ? <p className="mt-1 text-sm text-muted-foreground">{plan.descripcion}</p> : null}
         </div>
 

@@ -1,19 +1,30 @@
 import type { ReactNode } from 'react'
-import { Check, Plus, X } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, PackageSearch, Plus, X, XCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { CampoIa, FormatoCampoIa, HerramientasIa, PlantillaIa, TipoCampoIa } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { Interruptor } from '../automatizacion/controles'
-import { CLASE_AREA } from './claves'
 
 const MAX_CAMPOS = 8
 
+export type ModoCatalogo = 'no' | 'leer' | 'buscar'
+
+const MODOS: { id: ModoCatalogo; titulo: string; ayuda: string; icono: typeof BookOpen }[] = [
+  { id: 'no', titulo: 'No lo usa', ayuda: 'Responde solo con sus indicaciones y con «Lo que sabe».', icono: XCircle },
+  { id: 'leer', titulo: 'Lo conoce', ayuda: 'Sabe tus productos y precios. Sirve si tienes pocos productos.', icono: BookOpen },
+  {
+    id: 'buscar',
+    titulo: 'Vende con él',
+    ayuda: 'Busca cada producto con precio y stock al momento, envía fotos y deja el pedido listo al pasar el chat.',
+    icono: PackageSearch,
+  },
+]
+
 const TIPOS: Record<TipoCampoIa, string> = {
-  identificador: 'Lo busca en tu base',
-  dato: 'Filtra productos',
+  identificador: 'Buscarlo en mi Base de referencias',
+  dato: 'Compararlo con «Aplica a»',
 }
 
 const FORMATOS: Record<FormatoCampoIa, string> = {
@@ -28,8 +39,10 @@ const CLASE_SELECT =
 
 type Props = {
   valor: HerramientasIa
+  modo: ModoCatalogo
   plantillas: Record<string, PlantillaIa>
   alCambiar: (valor: HerramientasIa) => void
+  alCambiarModo: (modo: ModoCatalogo) => void
   alVerBase?: () => void
 }
 
@@ -39,28 +52,41 @@ const firma = (campos: CampoIa[]) =>
     .sort()
     .join(',')
 
-/** Qué hace el asistente además de conversar: identificar al cliente, buscar en el catálogo, enviar fotos y pasar el pedido. */
-export function Herramientas({ valor, plantillas, alCambiar, alVerBase }: Props) {
+/** Cómo usa el asistente el catálogo de Productos y, si vende con él, qué reglas sigue. */
+export function Herramientas({ valor, modo, plantillas, alCambiar, alCambiarModo, alVerBase }: Props) {
   const poner = (parcial: Partial<HerramientasIa>) => alCambiar({ ...valor, ...parcial })
   const ponerCampo = (i: number, parcial: Partial<CampoIa>) => poner({ campos: valor.campos.map((c, j) => (j === i ? { ...c, ...parcial } : c)) })
-  const hayIdentificador = valor.campos.some((c) => c.tipo === 'identificador')
+  const identificadores = valor.campos.filter((c) => c.tipo === 'identificador')
   const hayFiltros = valor.campos.some((c) => c.tipo === 'dato' || c.prefijo !== null)
   const enUso = Object.entries(plantillas).find(([, p]) => firma(p.config.campos) === firma(valor.campos) && p.config.venta_mayor === valor.venta_mayor)?.[0]
 
   return (
     <div className="space-y-5">
-      <div className={cn('rounded-xl border p-4', valor.activo && 'border-primary/30 bg-primary/4')}>
-        <Interruptor
-          etiqueta="Buscar en mi catálogo e identificar al cliente"
-          ayuda="Busca cada producto en el momento con precio y disponibilidad reales, envía fotos y, al pasar el chat, deja el pedido listo para el vendedor."
-          valor={valor.activo}
-          alCambiar={(activo) => poner({ activo })}
-        />
-      </div>
+      <Bloque titulo="¿Cómo usa tus Productos?">
+        <div className="grid gap-3 md:grid-cols-3">
+          {MODOS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => alCambiarModo(item.id)}
+              className={cn(
+                'flex gap-3 rounded-xl border p-3 text-left transition-colors',
+                modo === item.id ? 'border-primary bg-primary/6 ring-1 ring-primary/30' : 'hover:bg-zinc-50',
+              )}
+            >
+              <item.icono className={cn('mt-0.5 size-5 shrink-0', modo === item.id ? 'text-primary' : 'text-muted-foreground')} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{item.titulo}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{item.ayuda}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Bloque>
 
-      {valor.activo ? (
+      {modo === 'buscar' ? (
         <>
-          <Bloque titulo="1. Elige una plantilla" descripcion="Carga una configuración lista. Después puedes ajustar lo de abajo a tu negocio.">
+          <Bloque titulo="Tu negocio se parece a…" descripcion="Carga reglas listas. Después puedes cambiar lo que quieras.">
             <div className="grid gap-3 md:grid-cols-3">
               {Object.entries(plantillas).map(([clave, plantilla]) => {
                 const activa = clave === enUso
@@ -70,17 +96,16 @@ export function Herramientas({ valor, plantillas, alCambiar, alVerBase }: Props)
                     type="button"
                     onClick={() => alCambiar(plantilla.config)}
                     className={cn(
-                      'relative rounded-xl border p-4 text-left transition-colors',
+                      'relative rounded-xl border p-3 text-left transition-colors',
                       activa ? 'border-primary bg-primary/6 ring-1 ring-primary/30' : 'hover:bg-zinc-50',
                     )}
                   >
                     {activa ? (
-                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                      <span className="absolute top-2.5 right-2.5 inline-flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
                         <Check className="size-3" />
-                        En uso
                       </span>
                     ) : null}
-                    <span className="block pr-14 text-sm font-semibold">{plantilla.nombre}</span>
+                    <span className="block pr-7 text-sm font-semibold">{plantilla.nombre}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">{plantilla.descripcion}</span>
                   </button>
                 )
@@ -88,32 +113,123 @@ export function Herramientas({ valor, plantillas, alCambiar, alVerBase }: Props)
             </div>
           </Bloque>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <Bloque
-              titulo="2. Datos que pide al cliente"
-              descripcion="Con cualquiera de estos sabe qué le sirve. «Lo busca en tu base» (placa, VIN…) trae el resto desde la Base de referencias. «Filtra productos» (marca, modelo, año…) se compara con «Aplica a» de cada producto."
-            >
+          <div className="grid gap-5 xl:grid-cols-2">
+            <Bloque titulo="Reglas">
+              <div className="divide-y">
+                <Fila>
+                  <Interruptor
+                    etiqueta="Enviar la foto del producto"
+                    ayuda="La foto principal que cargaste en Productos."
+                    valor={valor.enviar_fotos}
+                    alCambiar={(enviar_fotos) => poner({ enviar_fotos })}
+                  />
+                </Fila>
+                <Fila>
+                  <Interruptor
+                    etiqueta="Decir cuántas unidades hay"
+                    ayuda="Apagado solo dice «sí hay disponible»."
+                    valor={valor.stock_visible}
+                    alCambiar={(stock_visible) => poner({ stock_visible })}
+                  />
+                </Fila>
+                <Fila>
+                  <Interruptor
+                    etiqueta="Cotizar por mayor"
+                    ayuda="Cuando el cliente pide una cantidad, con los precios por mayor de cada producto."
+                    valor={valor.venta_mayor}
+                    alCambiar={(venta_mayor) => poner({ venta_mayor })}
+                  />
+                </Fila>
+                {valor.campos.length ? (
+                  <Fila>
+                    <Interruptor
+                      etiqueta="Leer fotos que envía el cliente"
+                      ayuda="Para sacar el dato de una foto (por ejemplo un documento). Si no se ve claro, lo pide escrito."
+                      valor={valor.leer_fotos}
+                      alCambiar={(leer_fotos) => poner({ leer_fotos })}
+                    />
+                  </Fila>
+                ) : null}
+                {identificadores.length ? (
+                  <Fila>
+                    <Interruptor
+                      etiqueta="Anotar lo que no encuentra"
+                      ayuda="Guarda el dato y el WhatsApp del cliente para que tu equipo lo registre."
+                      valor={valor.registrar_faltantes}
+                      alCambiar={(registrar_faltantes) => poner({ registrar_faltantes })}
+                    />
+                    {valor.registrar_faltantes ? (
+                      <Input
+                        value={valor.nombre_faltantes}
+                        maxLength={60}
+                        onChange={(e) => poner({ nombre_faltantes: e.target.value })}
+                        className="mt-2 h-9"
+                        aria-label="Nombre de la lista"
+                        placeholder="Pendientes por registrar"
+                      />
+                    ) : null}
+                  </Fila>
+                ) : null}
+              </div>
+            </Bloque>
+
+            <Bloque titulo="Antes de usarlo">
+              <ol className="grid gap-2 text-sm">
+                <Paso numero={1} titulo="Carga tus productos">
+                  Con precio, stock y foto{hayFiltros ? ', y «Aplica a» para saber a quién le sirve' : ''}. Puedes importarlos desde Excel.{' '}
+                  <Link to="/productos" className="font-medium text-foreground underline">
+                    Ir a Productos
+                  </Link>
+                </Paso>
+                {identificadores.length ? (
+                  <Paso numero={2} titulo="Sube tu Base de referencias">
+                    El Excel con {identificadores.map((c) => c.etiqueta).join(' / ')} y sus datos.{' '}
+                    {alVerBase ? (
+                      <button type="button" onClick={alVerBase} className="font-medium text-foreground underline">
+                        Abrir
+                      </button>
+                    ) : null}
+                  </Paso>
+                ) : null}
+                <Paso numero={identificadores.length ? 3 : 2} titulo="Guarda y pruébalo">
+                  En la pestaña «Probar», como si fueras un cliente.
+                </Paso>
+              </ol>
+            </Bloque>
+          </div>
+
+          <details className="group rounded-xl border" open={valor.campos.length > 0}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
+              <span>
+                <span className="block text-sm font-semibold">Pedir un dato al cliente antes de ofrecer (opcional)</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Para negocios donde lo que sirve depende del cliente: placa o modelo del vehículo, talla, medida… Sin datos, busca por lo que el cliente escriba.
+                </span>
+              </span>
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 border-t p-4">
               {valor.campos.length ? (
                 <div className="overflow-x-auto">
-                  <div className="min-w-[34rem] space-y-1.5">
-                    <div className="grid grid-cols-[1fr_10rem_9rem_6rem_2.25rem] gap-2 px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                  <div className="min-w-[36rem] space-y-1.5">
+                    <div className="grid grid-cols-[1fr_13rem_9rem_5.5rem_2.25rem] gap-2 px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                       <span>Dato</span>
-                      <span>Para qué sirve</span>
+                      <span>Qué hace con él</span>
                       <span>Formato</span>
-                      <span title="Si no está completo en tu base, compara solo los primeros caracteres.">Primeros</span>
+                      <span title="Si en tu base no está completo, compara solo los primeros caracteres.">Primeros</span>
                       <span />
                     </div>
                     {valor.campos.map((campo, i) => (
-                      <div key={`${campo.clave}-${i}`} className="grid grid-cols-[1fr_10rem_9rem_6rem_2.25rem] items-center gap-2 rounded-lg bg-zinc-50 p-1.5">
+                      <div key={`${campo.clave}-${i}`} className="grid grid-cols-[1fr_13rem_9rem_5.5rem_2.25rem] items-center gap-2 rounded-lg bg-zinc-50 p-1.5">
                         <Input
                           value={campo.etiqueta}
                           maxLength={40}
-                          placeholder="Ej.: Placa"
+                          placeholder="Ej.: Talla"
                           onChange={(e) => ponerCampo(i, { etiqueta: e.target.value })}
                           className="h-9 bg-white"
                           aria-label="Nombre del dato"
                         />
-                        <select value={campo.tipo} onChange={(e) => ponerCampo(i, { tipo: e.target.value as TipoCampoIa })} className={CLASE_SELECT} aria-label="Para qué sirve">
+                        <select value={campo.tipo} onChange={(e) => ponerCampo(i, { tipo: e.target.value as TipoCampoIa })} className={CLASE_SELECT} aria-label="Qué hace con él">
                           {(Object.keys(TIPOS) as TipoCampoIa[]).map((t) => (
                             <option key={t} value={t}>
                               {TIPOS[t]}
@@ -134,7 +250,7 @@ export function Herramientas({ valor, plantillas, alCambiar, alVerBase }: Props)
                           value={campo.prefijo ?? ''}
                           disabled={campo.tipo !== 'identificador'}
                           placeholder="—"
-                          title="Si no está completo en tu base, compara solo los primeros caracteres (el VIN comparte los primeros 10 entre vehículos del mismo modelo)."
+                          title="Si en tu base no está completo, compara solo los primeros caracteres."
                           onChange={(e) => ponerCampo(i, { prefijo: e.target.value ? Number(e.target.value) : null })}
                           className="h-9 bg-white"
                           aria-label="Comparar solo los primeros caracteres"
@@ -153,116 +269,24 @@ export function Herramientas({ valor, plantillas, alCambiar, alVerBase }: Props)
                     ))}
                   </div>
                 </div>
-              ) : (
-                <p className="rounded-lg bg-zinc-50 p-3 text-xs text-muted-foreground">Sin datos: busca solo por lo que el cliente escriba (sirve para tiendas y servicios).</p>
-              )}
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                «Compararlo con Aplica a» usa lo que pusiste en «Aplica a» de cada producto. «Buscarlo en mi Base de referencias» sirve cuando el cliente da un código
+                (placa, DNI…) y tú tienes un Excel que lo relaciona con sus datos.
+              </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-3 w-fit"
+                className="w-fit"
                 disabled={valor.campos.length >= MAX_CAMPOS}
                 onClick={() => poner({ campos: [...valor.campos, { clave: '', etiqueta: '', tipo: 'dato', formato: 'texto', prefijo: null }] })}
               >
                 <Plus />
                 Agregar dato
               </Button>
-            </Bloque>
-
-            <Bloque titulo="3. Qué puede hacer">
-              <div className="divide-y">
-                {valor.campos.length ? (
-                  <Fila>
-                    <Interruptor
-                      etiqueta="Leer fotos que envía el cliente"
-                      ayuda="Por ejemplo la tarjeta de propiedad. Si no se ve claro, le pide que lo escriba; nunca lo inventa."
-                      valor={valor.leer_fotos}
-                      alCambiar={(leer_fotos) => poner({ leer_fotos })}
-                    />
-                  </Fila>
-                ) : null}
-                <Fila>
-                  <Interruptor
-                    etiqueta="Enviar la foto del producto"
-                    ayuda="Usa la foto principal que cargaste en Productos."
-                    valor={valor.enviar_fotos}
-                    alCambiar={(enviar_fotos) => poner({ enviar_fotos })}
-                  />
-                </Fila>
-                <Fila>
-                  <Interruptor
-                    etiqueta="Decir cuántas unidades hay al vender por menor"
-                    ayuda="Apagado solo dice «sí tengo disponible». Por mayor siempre dice el stock real."
-                    valor={valor.stock_visible}
-                    alCambiar={(stock_visible) => poner({ stock_visible })}
-                  />
-                </Fila>
-                <Fila>
-                  <Interruptor
-                    etiqueta="Vender por mayor"
-                    ayuda="Solo si el cliente pide «por mayor» o una cantidad, y solo con los productos marcados para venta por mayor."
-                    valor={valor.venta_mayor}
-                    alCambiar={(venta_mayor) => poner({ venta_mayor })}
-                  />
-                </Fila>
-                {hayIdentificador ? (
-                  <Fila>
-                    <Interruptor
-                      etiqueta="Anotar lo que no está en mi base"
-                      ayuda="Guarda la fecha, el WhatsApp del cliente, lo que dio y lo que buscaba para que tu equipo lo registre."
-                      valor={valor.registrar_faltantes}
-                      alCambiar={(registrar_faltantes) => poner({ registrar_faltantes })}
-                    />
-                    {valor.registrar_faltantes ? (
-                      <Input
-                        value={valor.nombre_faltantes}
-                        maxLength={60}
-                        onChange={(e) => poner({ nombre_faltantes: e.target.value })}
-                        className="mt-2 h-9"
-                        aria-label="Nombre de la lista"
-                        placeholder="Placas nuevas por registrar"
-                      />
-                    ) : null}
-                  </Fila>
-                ) : null}
-              </div>
-            </Bloque>
-          </div>
-
-          <Bloque titulo="4. Qué responde en cada caso" descripcion="Después de estas frases pasa el chat a un vendedor. El asistente nunca cobra ni confirma pagos.">
-            <div className="grid gap-4 md:grid-cols-3">
-              <Frase etiqueta="Cuando no lo tiene o no hay stock" valor={valor.mensaje_sin_resultado} alCambiar={(mensaje_sin_resultado) => poner({ mensaje_sin_resultado })} />
-              {valor.venta_mayor ? (
-                <Frase etiqueta="Cuando piden por mayor algo que solo vendes por menor" valor={valor.mensaje_solo_menor} alCambiar={(mensaje_solo_menor) => poner({ mensaje_solo_menor })} />
-              ) : null}
-              <Frase etiqueta="Cuando el cliente quiere comprar" valor={valor.mensaje_compra} alCambiar={(mensaje_compra) => poner({ mensaje_compra })} />
             </div>
-          </Bloque>
-
-          <Bloque titulo="5. Carga tus datos">
-            <ol className="grid gap-3 text-sm md:grid-cols-3">
-              {hayIdentificador ? (
-                <Paso numero="A" titulo="Base de referencias">
-                  Sube tu Excel con {valor.campos.filter((c) => c.tipo === 'identificador').map((c) => c.etiqueta).join(' / ')} y sus datos.
-                  {alVerBase ? (
-                    <button type="button" onClick={alVerBase} className="mt-1 block font-medium text-foreground underline">
-                      Abrir Base de referencias
-                    </button>
-                  ) : null}
-                </Paso>
-              ) : null}
-              <Paso numero={hayIdentificador ? 'B' : 'A'} titulo="Productos">
-                Precio, stock, foto{valor.venta_mayor ? ', venta por mayor' : ''}
-                {hayFiltros ? ' y «Aplica a»' : ''}. Puedes importarlos desde Excel.
-                <Link to="/productos" className="mt-1 block font-medium text-foreground underline">
-                  Ir a Productos
-                </Link>
-              </Paso>
-              <Paso numero={hayIdentificador ? 'C' : 'B'} titulo="Prueba">
-                Guarda y abre la pestaña «Probar» para conversar con él antes de usarlo con clientes.
-              </Paso>
-            </ol>
-          </Bloque>
+          </details>
         </>
       ) : null}
     </div>
@@ -285,7 +309,7 @@ function Fila({ children }: { children: ReactNode }) {
   return <div className="py-3 first:pt-0 last:pb-0">{children}</div>
 }
 
-function Paso({ numero, titulo, children }: { numero: string; titulo: string; children: ReactNode }) {
+function Paso({ numero, titulo, children }: { numero: number; titulo: string; children: ReactNode }) {
   return (
     <li className="flex gap-3 rounded-lg bg-zinc-50 p-3">
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">{numero}</span>
@@ -294,14 +318,5 @@ function Paso({ numero, titulo, children }: { numero: string; titulo: string; ch
         {children}
       </span>
     </li>
-  )
-}
-
-function Frase({ etiqueta, valor, alCambiar }: { etiqueta: string; valor: string; alCambiar: (v: string) => void }) {
-  return (
-    <div className="grid content-start gap-1.5">
-      <Label className="text-xs font-medium text-muted-foreground">{etiqueta}</Label>
-      <textarea rows={3} maxLength={200} value={valor} onChange={(e) => alCambiar(e.target.value)} className={cn(CLASE_AREA, 'min-h-0')} />
-    </div>
   )
 }

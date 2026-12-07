@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LoaderCircle, Save, Trash2 } from 'lucide-react'
+import { ChevronDown, LoaderCircle, Save, Trash2 } from 'lucide-react'
 import { eliminarAgenteIa, guardarAgenteIa, type DatosAgenteIa, type DetalleAgenteIa, type PlantillaIa, type TonoAgente } from '@/api'
 import { Campo } from '@/components/Campo'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
@@ -10,12 +10,12 @@ import { avisoError, avisoExito } from '@/lib/avisos'
 import { cn } from '@/lib/utils'
 import { Interruptor, Numero, Palabras, Seleccion } from '../automatizacion/controles'
 import { CLASE_AREA, CLAVE_IA, MODELOS, TONOS, claveAgente, errorDeNombre } from './claves'
-import { Herramientas } from './Herramientas'
+import { Herramientas, type ModoCatalogo } from './Herramientas'
 
 const EJEMPLO_INSTRUCCIONES = `Ejemplo:
-- Saluda y pregunta el nombre del cliente.
-- Ayuda con dudas de horarios, envíos y pagos.
-- Si quiere comprar, pide qué producto le interesa y pásalo a un asesor.`
+- Saluda y pregunta en qué puedes ayudar.
+- Responde dudas de horarios, envíos y pagos.
+- Si quiere comprar, pregunta qué necesita y pásalo a una persona.`
 
 function datosDe(agente: DetalleAgenteIa): DatosAgenteIa {
   return {
@@ -33,7 +33,9 @@ function datosDe(agente: DetalleAgenteIa): DatosAgenteIa {
   }
 }
 
-export type SeccionAgente = 'general' | 'herramientas' | 'traspaso'
+const modoDe = (datos: DatosAgenteIa): ModoCatalogo => (datos.herramientas.activo ? 'buscar' : datos.usar_catalogo ? 'leer' : 'no')
+
+export type SeccionAgente = 'general' | 'catalogo'
 
 type FormularioAgenteProps = {
   agente: DetalleAgenteIa
@@ -45,7 +47,7 @@ type FormularioAgenteProps = {
   alVerBase?: () => void
 }
 
-/** Las tres secciones comparten un solo formulario: los cambios no se pierden al cambiar de pestaña. */
+/** Las secciones comparten un solo formulario: los cambios no se pierden al cambiar de pestaña. */
 export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, seccion, alEliminar, alVerBase }: FormularioAgenteProps) {
   const cliente = useQueryClient()
   const [datos, setDatos] = useState<DatosAgenteIa>(() => datosDe(agente))
@@ -53,7 +55,12 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, se
   const [borrar, setBorrar] = useState(false)
   const sinGuardar = JSON.stringify(datos) !== guardados
   const poner = (parcial: Partial<DatosAgenteIa>) => setDatos((actual) => ({ ...actual, ...parcial }))
+  const ponerHerramientas = (parcial: Partial<DatosAgenteIa['herramientas']>) => poner({ herramientas: { ...datos.herramientas, ...parcial } })
   const errorNombre = errorDeNombre(datos.nombre, otrosNombres)
+  const modo = modoDe(datos)
+
+  const cambiarModo = (nuevo: ModoCatalogo) =>
+    poner({ usar_catalogo: nuevo !== 'no', herramientas: { ...datos.herramientas, activo: nuevo === 'buscar' } })
 
   useEffect(() => {
     if (!sinGuardar) return
@@ -104,7 +111,7 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, se
     <form onSubmit={enviar} className="space-y-5" noValidate>
       <div className={cn('grid gap-6 lg:grid-cols-2', seccion !== 'general' && 'hidden')}>
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-[1fr_auto]">
             <Campo
               etiqueta="Nombre"
               value={datos.nombre}
@@ -114,21 +121,9 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, se
               ayuda="Así se presenta con tus clientes."
               error={errorNombre}
             />
-            <Seleccion
-              etiqueta="Modelo"
-              valor={datos.modelo}
-              alCambiar={(modelo) => poner({ modelo })}
-              opciones={modelos.map((m) => ({ valor: m, etiqueta: MODELOS[m] ?? m }))}
-            />
-          </div>
-
-          <div className="rounded-xl border p-3">
-            <Interruptor
-              etiqueta="Encendido"
-              ayuda="Apagado no atiende: los chats que le lleguen siguen por «Cuando pase a una persona»."
-              valor={datos.activo}
-              alCambiar={(activo) => poner({ activo })}
-            />
+            <div className="rounded-xl border px-3 py-2 sm:mt-6">
+              <Interruptor etiqueta="Encendido" valor={datos.activo} alCambiar={(activo) => poner({ activo })} />
+            </div>
           </div>
 
           <div className="grid gap-2">
@@ -150,99 +145,121 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, se
             </div>
           </div>
 
-          {!datos.herramientas.activo ? (
-            <div className="rounded-xl border p-3">
-              <Interruptor
-                etiqueta="Usar mi catálogo de productos"
-                ayuda="Puede responder con los productos, precios y detalles que cargaste en Productos. Para que identifique al cliente y cotice con stock real, activa «Herramientas»."
-                valor={datos.usar_catalogo}
-                alCambiar={(usar_catalogo) => poner({ usar_catalogo })}
-              />
-            </div>
-          ) : null}
-
           <div className="grid gap-2">
-            <Label htmlFor="creatividad">Creatividad</Label>
-            <input
-              id="creatividad"
-              type="range"
-              min={0}
-              max={1}
-              step={0.1}
-              value={datos.temperatura}
-              onChange={(e) => poner({ temperatura: Number(e.target.value) })}
-              className="w-full accent-zinc-800"
-            />
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Preciso: responde igual siempre</span>
-              <span>Creativo: varía más sus respuestas</span>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="instrucciones">Qué debe hacer</Label>
+              <span className="text-xs text-muted-foreground tabular-nums">{datos.instrucciones.length}/8000</span>
             </div>
+            <textarea
+              id="instrucciones"
+              rows={10}
+              maxLength={8000}
+              value={datos.instrucciones}
+              onChange={(e) => poner({ instrucciones: e.target.value })}
+              placeholder={EJEMPLO_INSTRUCCIONES}
+              className={CLASE_AREA}
+            />
+            <p className="text-xs text-muted-foreground">Escríbele como a un empleado nuevo. Precios, horarios y políticas van en «Lo que sabe».</p>
           </div>
         </div>
 
-        <div className="grid content-start gap-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="instrucciones">Qué debe hacer</Label>
-            <span className="text-xs text-muted-foreground tabular-nums">{datos.instrucciones.length}/8000</span>
-          </div>
-          <textarea
-            id="instrucciones"
-            rows={14}
-            maxLength={8000}
-            value={datos.instrucciones}
-            onChange={(e) => poner({ instrucciones: e.target.value })}
-            placeholder={EJEMPLO_INSTRUCCIONES}
-            className={CLASE_AREA}
-          />
-          <p className="text-xs text-muted-foreground">
-            Escríbele como a un empleado nuevo. Los datos del negocio (precios, horarios, políticas) van en «Lo que sabe». Las reglas de catálogo, stock y por mayor
-            se configuran en «Herramientas».
-          </p>
-          {!datos.instrucciones.trim() ? (
-            <p className="text-xs text-amber-700">Sin indicaciones solo saludará y responderá de forma general. Te recomendamos escribir al menos qué debe hacer.</p>
-          ) : null}
+        <div className="space-y-5">
+          <section className="space-y-4 rounded-xl border p-4">
+            <div>
+              <h3 className="text-sm font-semibold">Cuándo pasa el chat a una persona</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Siempre lo pasa si el cliente pide hablar con alguien, quiere comprar, reclama o el asistente no sabe responder. A quién le llega lo decide el
+                Reparto de chats.
+              </p>
+            </div>
+            <Palabras
+              etiqueta="También si el cliente escribe"
+              valores={datos.palabras_traspaso}
+              alCambiar={(palabras_traspaso) => poner({ palabras_traspaso })}
+              maximo={30}
+              largo={40}
+              ejemplo="asesor, humano, reclamo…"
+            />
+            <Mensaje
+              id="mensaje-traspaso"
+              etiqueta="Qué le dice al cliente"
+              valor={datos.mensaje_traspaso}
+              largo={300}
+              alCambiar={(mensaje_traspaso) => poner({ mensaje_traspaso })}
+              ayuda="Vacío: pasa el chat sin avisar."
+            />
+            {modo === 'buscar' ? (
+              <Plegable titulo="Mensajes según el motivo" ayuda="Al vender con tu catálogo, usa estas frases en lugar del mensaje de arriba.">
+                <Mensaje
+                  id="mensaje-compra"
+                  etiqueta="Cuando quiere comprar"
+                  valor={datos.herramientas.mensaje_compra}
+                  alCambiar={(mensaje_compra) => ponerHerramientas({ mensaje_compra })}
+                />
+                <Mensaje
+                  id="mensaje-sin-resultado"
+                  etiqueta="Cuando no lo encuentra o no hay stock"
+                  valor={datos.herramientas.mensaje_sin_resultado}
+                  alCambiar={(mensaje_sin_resultado) => ponerHerramientas({ mensaje_sin_resultado })}
+                />
+                {datos.herramientas.venta_mayor ? (
+                  <Mensaje
+                    id="mensaje-solo-menor"
+                    etiqueta="Cuando pide por mayor algo que no se vende así"
+                    valor={datos.herramientas.mensaje_solo_menor}
+                    alCambiar={(mensaje_solo_menor) => ponerHerramientas({ mensaje_solo_menor })}
+                  />
+                ) : null}
+              </Plegable>
+            ) : null}
+          </section>
+
+          <Plegable titulo="Opciones avanzadas" ayuda="Modelo, creatividad y límite de respuestas.">
+            <Seleccion
+              etiqueta="Modelo"
+              valor={datos.modelo}
+              alCambiar={(modelo) => poner({ modelo })}
+              opciones={modelos.map((m) => ({ valor: m, etiqueta: MODELOS[m] ?? m }))}
+            />
+            <div className="grid gap-2">
+              <Label htmlFor="creatividad">Creatividad</Label>
+              <input
+                id="creatividad"
+                type="range"
+                min={0}
+                max={1}
+                step={0.1}
+                value={datos.temperatura}
+                onChange={(e) => poner({ temperatura: Number(e.target.value) })}
+                className="w-full accent-zinc-800"
+              />
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Responde siempre igual</span>
+                <span>Varía sus respuestas</span>
+              </div>
+            </div>
+            <Numero
+              etiqueta="Pasa a una persona después de"
+              valor={datos.max_respuestas}
+              min={1}
+              max={100}
+              alCambiar={(max_respuestas) => poner({ max_respuestas })}
+              ayuda="Respuestas del asistente en el mismo chat. En modo ahorro el tope es 2."
+            />
+          </Plegable>
         </div>
       </div>
 
-      <div className={cn(seccion !== 'herramientas' && 'hidden')}>
-        <Herramientas valor={datos.herramientas} plantillas={plantillas} alCambiar={(herramientas) => poner({ herramientas })} alVerBase={alVerBase} />
+      <div className={cn(seccion !== 'catalogo' && 'hidden')}>
+        <Herramientas
+          valor={datos.herramientas}
+          modo={modo}
+          plantillas={plantillas}
+          alCambiar={(herramientas) => poner({ herramientas })}
+          alCambiarModo={cambiarModo}
+          alVerBase={alVerBase}
+        />
       </div>
-
-      <fieldset className={cn('max-w-3xl space-y-4 rounded-xl border p-4', seccion !== 'traspaso' && 'hidden')}>
-        <legend className="px-1 text-sm font-semibold">Cuándo pasa el chat a una persona</legend>
-        <p className="text-sm text-muted-foreground">
-          Siempre lo pasa si el cliente pide hablar con alguien, quiere comprar, tiene un reclamo o el asistente no sabe qué responder. Además:
-        </p>
-        <Palabras
-          etiqueta="Si el cliente escribe alguna de estas palabras"
-          valores={datos.palabras_traspaso}
-          alCambiar={(palabras_traspaso) => poner({ palabras_traspaso })}
-          maximo={30}
-          largo={40}
-          ejemplo="asesor, humano, reclamo…"
-        />
-        <Numero
-          etiqueta="Después de cuántas respuestas"
-          valor={datos.max_respuestas}
-          min={1}
-          max={100}
-          alCambiar={(max_respuestas) => poner({ max_respuestas })}
-          ayuda="Para que nadie quede hablando solo con el asistente demasiado tiempo. En modo ahorro el tope real es 2, aunque acá pongas más."
-        />
-        <div className="grid gap-2">
-          <Label htmlFor="mensaje-traspaso">Mensaje al pasar el chat</Label>
-          <textarea
-            id="mensaje-traspaso"
-            rows={2}
-            maxLength={300}
-            value={datos.mensaje_traspaso}
-            onChange={(e) => poner({ mensaje_traspaso: e.target.value })}
-            placeholder="Te paso con una persona de nuestro equipo, en un momento te escribe."
-            className={CLASE_AREA}
-          />
-          <p className="text-xs text-muted-foreground">Vacío = no avisa. A quién le llega se decide en Asesores › Reparto de chats.</p>
-        </div>
-      </fieldset>
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t bg-white/95 px-4 py-3 backdrop-blur md:-mx-5 md:px-5">
         <Button type="button" variant="ghost" className="text-rose-600 hover:text-rose-700" onClick={() => setBorrar(true)}>
@@ -259,12 +276,51 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, se
       <ConfirmarAccion
         abierto={borrar}
         titulo="¿Eliminar este asistente?"
-        texto={`«${agente.nombre}» y todo lo que sabe se borrarán. Si lo usas en el reparto, esos chats irán por «Cuando pase a una persona».`}
+        texto={`«${agente.nombre}» y todo lo que sabe se borrarán. Si está en el reparto, esos chats seguirán por «Cuando pase a una persona».`}
         etiqueta="Eliminar"
         cargando={eliminar.isPending}
         alCerrar={() => setBorrar(false)}
         alConfirmar={() => eliminar.mutate()}
       />
     </form>
+  )
+}
+
+function Mensaje({
+  id,
+  etiqueta,
+  valor,
+  alCambiar,
+  largo = 200,
+  ayuda,
+}: {
+  id: string
+  etiqueta: string
+  valor: string
+  alCambiar: (valor: string) => void
+  largo?: number
+  ayuda?: string
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{etiqueta}</Label>
+      <textarea id={id} rows={2} maxLength={largo} value={valor} onChange={(e) => alCambiar(e.target.value)} className={cn(CLASE_AREA, 'min-h-0')} />
+      {ayuda ? <p className="text-xs text-muted-foreground">{ayuda}</p> : null}
+    </div>
+  )
+}
+
+function Plegable({ titulo, ayuda, children }: { titulo: string; ayuda: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-xl border">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+        <span>
+          <span className="block text-sm font-semibold">{titulo}</span>
+          <span className="block text-xs text-muted-foreground">{ayuda}</span>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-4 border-t px-4 py-4">{children}</div>
+    </details>
   )
 }

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { eliminarPlan, guardarPlan, listarPlanes, verPreciosPlan, type PlanBelly } from '@/api'
+import { eliminarPlan, guardarPlan, listarPlanes, verPreciosPlan, type ModulosPlan, type PlanBelly } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Campo } from '@/components/Campo'
 import { TarjetaPlan } from '@/components/TarjetaPlan'
@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Switch } from '@/components/ui/switch'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { dinero } from '@/lib/adicionales'
+import { MODULOS, REQUIERE, conDependencias } from '@/lib/modulosPlan'
+import { cn } from '@/lib/utils'
 import { PAISES_TELEFONO } from '@/lib/paises'
 import { AdicionalesOperador } from './AdicionalesOperador'
 
@@ -41,10 +43,22 @@ const VACIO: Partial<PlanBelly> = {
   max_respuestas: 0,
   dias_prueba: 6,
   incluye_agente_ia: false,
+  modulos: {
+    catalogo: true,
+    citas: true,
+    recordatorios: true,
+    lista_negra: true,
+    app: true,
+    reparto: false,
+    supervision: false,
+    envios: false,
+    dashboard: false,
+    ia: false,
+  },
+  colaborador: false,
   incluye: INCLUYE_BASE,
   activo: true,
 }
-
 export function PlanesOperador() {
   const cliente = useQueryClient()
   const [pais, setPais] = useState('51')
@@ -123,9 +137,7 @@ export function PlanesOperador() {
         }
       />
 
-      {consulta.isFetching && !consulta.isPending ? (
-        <p className="text-xs text-muted-foreground">Actualizando precios…</p>
-      ) : null}
+      {consulta.isFetching && !consulta.isPending ? <p className="text-xs text-muted-foreground">Actualizando precios…</p> : null}
 
       {consulta.isPending ? (
         <p className="text-sm text-muted-foreground">Cargando planes…</p>
@@ -169,21 +181,49 @@ export function PlanesOperador() {
                 guardar.mutate()
               }}
             >
-              <Campo etiqueta="Nombre" value={edicion.nombre ?? ''} onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value, clave: edicion.id ? edicion.clave : e.target.value })} required />
-              <Campo etiqueta="Descripción" value={edicion.descripcion ?? ''} onChange={(e) => setEdicion({ ...edicion, descripcion: e.target.value })} />
-              <div className="grid grid-cols-2 gap-3">
-                <Campo etiqueta="Precio al mes" type="number" min={0} step="0.01" value={edicion.precio_mensual ?? 0} onChange={(e) => setEdicion({ ...edicion, precio_mensual: Number(e.target.value) })} />
-                <Campo etiqueta="Moneda base" value={edicion.moneda ?? 'PEN'} onChange={(e) => setEdicion({ ...edicion, moneda: e.target.value.toUpperCase() })} />
-              </div>
-              <VistaPrecios monto={Number(edicion.precio_mensual ?? 0)} moneda={edicion.moneda || 'PEN'} />
               <Campo
-                etiqueta="Días de prueba"
-                type="number"
-                min={0}
-                value={edicion.dias_prueba ?? 6}
-                onChange={(e) => setEdicion({ ...edicion, dias_prueba: Number(e.target.value) })}
-                ayuda="Días gratis desde el día en que se registra en este plan. Las empresas que ya existen no cambian. 0 = se cobra desde el primer día."
+                etiqueta="Nombre"
+                value={edicion.nombre ?? ''}
+                onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value, clave: edicion.id ? edicion.clave : e.target.value })}
+                required
               />
+              <Campo etiqueta="Descripción" value={edicion.descripcion ?? ''} onChange={(e) => setEdicion({ ...edicion, descripcion: e.target.value })} />
+              <div className={cn('grid grid-cols-2 gap-3', edicion.colaborador && 'hidden')}>
+                <Campo
+                  etiqueta="Precio al mes"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={edicion.precio_mensual ?? 0}
+                  onChange={(e) => setEdicion({ ...edicion, precio_mensual: Number(e.target.value) })}
+                />
+                <Campo
+                  etiqueta="Moneda base"
+                  value={edicion.moneda ?? 'PEN'}
+                  onChange={(e) => setEdicion({ ...edicion, moneda: e.target.value.toUpperCase() })}
+                />
+              </div>
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-sm">
+                <span>
+                  <span className="block font-medium">Plan colaborador</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Todo incluido, sin topes y sin cobro (tampoco cobra adicionales). No aparece en Membresía ni al registrarse: solo lo asignas tú desde
+                    Empresas.
+                  </span>
+                </span>
+                <Switch checked={Boolean(edicion.colaborador)} onCheckedChange={(v) => setEdicion({ ...edicion, colaborador: v })} />
+              </label>
+              {edicion.colaborador ? null : <VistaPrecios monto={Number(edicion.precio_mensual ?? 0)} moneda={edicion.moneda || 'PEN'} />}
+              <fieldset disabled={Boolean(edicion.colaborador)} className={cn('grid gap-3', edicion.colaborador && 'hidden')}>
+                <Campo
+                  etiqueta="Días de prueba"
+                  type="number"
+                  min={0}
+                  value={edicion.dias_prueba ?? 6}
+                  onChange={(e) => setEdicion({ ...edicion, dias_prueba: Number(e.target.value) })}
+                  ayuda="Días gratis desde el día en que se registra en este plan. Las empresas que ya existen no cambian. 0 = se cobra desde el primer día."
+                />
+              </fieldset>
               <label className="grid gap-2 text-sm">
                 Qué incluye
                 <textarea
@@ -195,30 +235,111 @@ export function PlanesOperador() {
                 />
                 <span className="text-xs text-muted-foreground">Una línea por cosa. Es texto libre: puedes sumar o quitar lo que quieras.</span>
               </label>
-              <p className="text-xs text-muted-foreground">Cada número es un tope de verdad: al llegar, Belly no deja crear más. 0 = sin tope.</p>
-              <GrupoLimite titulo="Personas y grupos">
-                <Campo etiqueta="Grupos" type="number" min={0} value={edicion.max_equipos ?? 0} onChange={(e) => setEdicion({ ...edicion, max_equipos: Number(e.target.value) })} ayuda="Cuántos grupos de atención puede armar." />
-                <Campo etiqueta="Personas en cada grupo" type="number" min={0} value={edicion.max_personas_equipo ?? 0} onChange={(e) => setEdicion({ ...edicion, max_personas_equipo: Number(e.target.value) })} ayuda="Tope dentro de un solo grupo. 5 aquí no es el total de la empresa." />
-                <Campo etiqueta="Personas en toda la empresa" type="number" min={0} value={edicion.max_personas ?? 0} onChange={(e) => setEdicion({ ...edicion, max_personas: Number(e.target.value) })} ayuda="Cuentas en total, sumando todos los grupos. Puede ser mayor que el tope de un grupo." />
-              </GrupoLimite>
-              <GrupoLimite titulo="WhatsApp">
-                <Campo etiqueta="Chats nuevos al mes" type="number" min={0} value={edicion.max_conversaciones ?? 0} onChange={(e) => setEdicion({ ...edicion, max_conversaciones: Number(e.target.value) })} ayuda="Conversaciones que puede abrir en el mes. No cuenta cada mensaje." />
-                <Campo etiqueta="Números de WhatsApp" type="number" min={0} value={edicion.max_numeros ?? 1} onChange={(e) => setEdicion({ ...edicion, max_numeros: Number(e.target.value) })} ayuda="Cuántos números puede conectar." />
-                <Campo etiqueta="Campañas masivas al mes" type="number" min={0} value={edicion.max_envios ?? 0} onChange={(e) => setEdicion({ ...edicion, max_envios: Number(e.target.value) })} ayuda="Cuántas campañas de envío masivo puede lanzar en el mes. 5 = cinco campañas, no cinco mensajes." />
-                <Campo etiqueta="Plantillas de Meta" type="number" min={0} value={edicion.max_plantillas ?? 0} onChange={(e) => setEdicion({ ...edicion, max_plantillas: Number(e.target.value) })} ayuda="Plantillas aprobadas por Meta que puede tener creadas." />
-                <Campo etiqueta="Respuestas rápidas" type="number" min={0} value={edicion.max_respuestas ?? 0} onChange={(e) => setEdicion({ ...edicion, max_respuestas: Number(e.target.value) })} ayuda="Textos cortos del rayo del chat. No son plantillas de Meta." />
-              </GrupoLimite>
-              <GrupoLimite titulo="Catálogo y automatización">
-                <Campo etiqueta="Productos" type="number" min={0} value={edicion.max_productos ?? 0} onChange={(e) => setEdicion({ ...edicion, max_productos: Number(e.target.value) })} ayuda="Productos o servicios en el catálogo." />
-                <Campo etiqueta="Familias" type="number" min={0} value={edicion.max_familias ?? 0} onChange={(e) => setEdicion({ ...edicion, max_familias: Number(e.target.value) })} ayuda="Grupos del catálogo, por ejemplo Bebidas o Servicios." />
-                <Campo etiqueta="Flujos automáticos" type="number" min={0} value={edicion.max_flujos ?? 0} onChange={(e) => setEdicion({ ...edicion, max_flujos: Number(e.target.value) })} ayuda="Bots de respuestas automáticas." />
-              </GrupoLimite>
+              {edicion.colaborador ? null : (
+                <ModulosDelPlan valor={edicion.modulos ?? VACIO.modulos!} alCambiar={(modulos) => setEdicion({ ...edicion, modulos })} />
+              )}
+              <fieldset disabled={Boolean(edicion.colaborador)} className={cn('grid gap-3', edicion.colaborador && 'hidden')}>
+                <p className="text-xs text-muted-foreground">Cada número es un tope de verdad: al llegar, Belly no deja crear más. 0 = sin tope.</p>
+                <GrupoLimite titulo="Personas y grupos">
+                  <Campo
+                    etiqueta="Grupos"
+                    type="number"
+                    min={0}
+                    value={edicion.max_equipos ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_equipos: Number(e.target.value) })}
+                    ayuda="Cuántos grupos de atención puede armar."
+                  />
+                  <Campo
+                    etiqueta="Personas en cada grupo"
+                    type="number"
+                    min={0}
+                    value={edicion.max_personas_equipo ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_personas_equipo: Number(e.target.value) })}
+                    ayuda="Tope dentro de un solo grupo. 5 aquí no es el total de la empresa."
+                  />
+                  <Campo
+                    etiqueta="Personas en toda la empresa"
+                    type="number"
+                    min={0}
+                    value={edicion.max_personas ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_personas: Number(e.target.value) })}
+                    ayuda="Cuentas en total, sumando todos los grupos. Puede ser mayor que el tope de un grupo."
+                  />
+                </GrupoLimite>
+                <GrupoLimite titulo="WhatsApp">
+                  <Campo
+                    etiqueta="Chats nuevos al mes"
+                    type="number"
+                    min={0}
+                    value={edicion.max_conversaciones ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_conversaciones: Number(e.target.value) })}
+                    ayuda="Conversaciones que puede abrir en el mes. No cuenta cada mensaje."
+                  />
+                  <Campo
+                    etiqueta="Números de WhatsApp"
+                    type="number"
+                    min={0}
+                    value={edicion.max_numeros ?? 1}
+                    onChange={(e) => setEdicion({ ...edicion, max_numeros: Number(e.target.value) })}
+                    ayuda="Cuántos números puede conectar."
+                  />
+                  <Campo
+                    etiqueta="Campañas masivas al mes"
+                    type="number"
+                    min={0}
+                    value={edicion.max_envios ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_envios: Number(e.target.value) })}
+                    ayuda="Cuántas campañas de envío masivo puede lanzar en el mes. 5 = cinco campañas, no cinco mensajes."
+                  />
+                  <Campo
+                    etiqueta="Plantillas de Meta"
+                    type="number"
+                    min={0}
+                    value={edicion.max_plantillas ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_plantillas: Number(e.target.value) })}
+                    ayuda="Plantillas aprobadas por Meta que puede tener creadas."
+                  />
+                  <Campo
+                    etiqueta="Respuestas rápidas"
+                    type="number"
+                    min={0}
+                    value={edicion.max_respuestas ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_respuestas: Number(e.target.value) })}
+                    ayuda="Textos cortos del rayo del chat. No son plantillas de Meta."
+                  />
+                </GrupoLimite>
+                <GrupoLimite titulo="Catálogo y automatización">
+                  <Campo
+                    etiqueta="Productos"
+                    type="number"
+                    min={0}
+                    value={edicion.max_productos ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_productos: Number(e.target.value) })}
+                    ayuda="Productos o servicios en el catálogo."
+                  />
+                  <Campo
+                    etiqueta="Familias"
+                    type="number"
+                    min={0}
+                    value={edicion.max_familias ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_familias: Number(e.target.value) })}
+                    ayuda="Grupos del catálogo, por ejemplo Bebidas o Servicios."
+                  />
+                  <Campo
+                    etiqueta="Flujos automáticos"
+                    type="number"
+                    min={0}
+                    value={edicion.max_flujos ?? 0}
+                    onChange={(e) => setEdicion({ ...edicion, max_flujos: Number(e.target.value) })}
+                    ayuda="Bots de respuestas automáticas."
+                  />
+                </GrupoLimite>
+              </fieldset>
               <label className="flex items-center justify-between gap-3 text-sm">
-                Incluye asistente IA
-                <Switch checked={Boolean(edicion.incluye_agente_ia)} onCheckedChange={(v) => setEdicion({ ...edicion, incluye_agente_ia: v })} />
-              </label>
-              <label className="flex items-center justify-between gap-3 text-sm">
-                Visible para asignar
+                <span>
+                  {edicion.colaborador ? 'Disponible para asignar' : 'Se ofrece en Membresía y al registrarse'}
+                  <span className="block text-xs text-muted-foreground">Apagado: las empresas que ya lo tienen lo siguen usando.</span>
+                </span>
                 <Switch checked={edicion.activo !== false} onCheckedChange={(v) => setEdicion({ ...edicion, activo: v })} />
               </label>
               <DialogFooter>
@@ -234,6 +355,37 @@ export function PlanesOperador() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+/** Qué funciones trae el plan. Si un módulo necesita otro (la IA necesita el reparto), el segundo queda prendido. */
+function ModulosDelPlan({ valor, alCambiar }: { valor: ModulosPlan; alCambiar: (valor: ModulosPlan) => void }) {
+  const requeridoPor = (modulo: keyof ModulosPlan) =>
+    MODULOS.filter((m) => valor[m.id] && REQUIERE[m.id]?.includes(modulo)).map((m) => m.titulo)
+
+  return (
+    <fieldset className="grid gap-2 rounded-xl border border-border p-3">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">Qué incluye de verdad</legend>
+      <p className="text-xs text-muted-foreground">Lo que esté apagado no aparece en el menú de la empresa y la API lo rechaza.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {MODULOS.map((modulo) => {
+          const necesitan = requeridoPor(modulo.id)
+          return (
+            <label key={modulo.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
+              <span className="min-w-0">
+                {modulo.titulo}
+                {necesitan.length ? <span className="block text-[11px] text-muted-foreground">Lo necesita: {necesitan.join(', ')}</span> : null}
+              </span>
+              <Switch
+                checked={valor[modulo.id]}
+                disabled={necesitan.length > 0}
+                onCheckedChange={(v) => alCambiar(conDependencias({ ...valor, [modulo.id]: v }))}
+              />
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }
 

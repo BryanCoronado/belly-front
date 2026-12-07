@@ -1,17 +1,17 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, LoaderCircle, MessageSquare, Plus, UserRound } from 'lucide-react'
+import { Camera, LoaderCircle, Lock, MessageSquare, Plus, UserRound, Workflow } from 'lucide-react'
 import { cambiarEstadoAsesor, crearAsesor, leerAsesores, subirFotoAsesor, type Asesor, type DatosAsesor } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Campo } from '@/components/Campo'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { avisoError, avisoExito } from '@/lib/avisos'
-import { useModulosPlan } from '@/lib/modulosPlan'
+import { textoModulo, useDesdePlan, useModulosPlan } from '@/lib/modulosPlan'
 import { cn } from '@/lib/utils'
 import { esAdministrador, leerSesion } from '@/sesion'
 import { EditorReparto } from './asesores/EditorReparto'
@@ -42,9 +42,8 @@ export function Asesores() {
   const modulos = useModulosPlan()
   const conReparto = modulos?.reparto !== false
   const [params, setParams] = useSearchParams()
-  const pedida = PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'equipo'
-  const pestana = conReparto ? pedida : 'equipo'
-  const pestanas = conReparto ? PESTANAS : PESTANAS.filter((p) => p.id === 'equipo')
+  const pestana = PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'equipo'
+  const pestanas = PESTANAS
   const [repartoAbierto, setRepartoAbierto] = useState(false)
   const vioReparto = repartoAbierto || pestana === 'reparto'
 
@@ -57,14 +56,10 @@ export function Asesores() {
     <div className="space-y-6">
       <CabeceraPagina
         titulo="Asesores"
-        descripcion={
-          conReparto
-            ? 'Quién recibe los chats y cómo se reparte. Las cuentas y permisos se gestionan en Equipo.'
-            : 'Quién atiende. El reparto automático está en el plan Equipo. Las cuentas se gestionan en Equipo.'
-        }
+        descripcion="Quién recibe los chats y cómo se reparte. Las cuentas y permisos se gestionan en Equipo. Los flujos con botones están en Respuestas automáticas."
       />
 
-      {admin && pestanas.length > 1 ? (
+      {admin ? (
         <div className="-mx-1 overflow-x-auto px-1">
           <div className="flex w-max gap-1 rounded-lg bg-muted p-1">
             {pestanas.map((item) => (
@@ -85,13 +80,15 @@ export function Asesores() {
       ) : null}
 
       {!admin || pestana === 'equipo' ? <PanelAsesores admin={admin} /> : null}
-      {admin && conReparto && pestana === 'grupos' ? <GruposAtencion alIrAReparto={() => setPestana('reparto')} /> : null}
-      {/* El editor queda montado al cambiar de pestaña para no perder lo que no se guardó. */}
+      {admin && pestana === 'grupos' ? (
+        conReparto ? <GruposAtencion alIrAReparto={() => setPestana('reparto')} /> : <AvisoPlanEquipo que="los grupos de atención" />
+      ) : null}
       {admin && conReparto && vioReparto ? (
         <div className={cn(pestana !== 'reparto' && 'hidden')}>
           <EditorReparto alIrAGrupos={() => setPestana('grupos')} />
         </div>
       ) : null}
+      {admin && pestana === 'reparto' && !conReparto ? <AvisoPlanEquipo que="el constructor de reparto de chats" /> : null}
     </div>
   )
 }
@@ -312,5 +309,36 @@ function FormularioAsesor({ alCerrar, alGuardar }: { alCerrar: () => void; alGua
         </Button>
       </div>
     </form>
+  )
+}
+
+function AvisoPlanEquipo({ que }: { que: string }) {
+  const plan = textoModulo('reparto', useDesdePlan()).plan
+  return (
+    <div className="mx-auto flex max-w-lg flex-col items-start gap-4 rounded-xl border bg-card p-6">
+      <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+        <Lock className="size-5 text-muted-foreground" />
+      </span>
+      <div>
+        <h2 className="font-heading text-lg font-semibold tracking-tight">Tu plan no incluye {que}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Los grupos y el reparto (y el asistente IA, que atiende según el reparto) están {plan ? `desde el plan ${plan}` : 'en un plan superior'}. Hoy cada
+          chat nuevo le llega al asesor que ya atendió a ese cliente o al administrador. Los flujos con botones y esperas siguen en{' '}
+          <Link to="/automatizacion" className="font-medium text-foreground underline underline-offset-2">
+            Respuestas automáticas
+          </Link>
+          .
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/automatizacion" className={cn(buttonVariants({ variant: 'outline' }), 'inline-flex items-center gap-2')}>
+          <Workflow className="size-4" />
+          Ir a Respuestas automáticas
+        </Link>
+        <Link to="/cuenta" className={buttonVariants()}>
+          Ver planes
+        </Link>
+      </div>
+    </div>
   )
 }

@@ -6,6 +6,7 @@ import {
   Contact,
   Eye,
   Gift,
+  Handshake,
   Layers,
   LayoutDashboard,
   LifeBuoy,
@@ -26,7 +27,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { PlanBelly } from '@/api'
 import { Badge } from '@/components/ui/badge'
-import { LIMITES_PLAN } from '@/lib/adicionales'
+import { LIMITES_PLAN, textoLimite } from '@/lib/adicionales'
+import { MODULOS } from '@/lib/modulosPlan'
 import { cn } from '@/lib/utils'
 
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -57,7 +59,7 @@ export function TarjetaPlan({
   const sellos = [
     actual ? 'tu-plan' : '',
     destacado ? 'elegido' : '',
-    plan.activo === false ? 'oculto' : '',
+    plan.colaborador ? 'colaborador' : plan.activo === false ? 'oculto' : '',
   ].filter(Boolean)
 
   return (
@@ -101,6 +103,7 @@ export function TarjetaPlan({
             ) : null}
             {sellos.includes('elegido') ? <Badge>El más elegido</Badge> : null}
             {sellos.includes('oculto') ? <Badge variant="outline">Oculto</Badge> : null}
+            {sellos.includes('colaborador') ? <Badge className="border-violet-200 bg-violet-50 text-violet-700">Solo lo asignas tú · sin cobro</Badge> : null}
           </div>
         ) : null}
 
@@ -139,16 +142,31 @@ export function TarjetaPlan({
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Límites del plan</p>
             <ul className="grid gap-1.5 text-xs">
               {LIMITES_PLAN.map(({ valor, etiqueta, icono: Icono }) => {
-                const tope = plan[valor] ?? 0
+                const texto = textoLimite(plan, valor)
                 return (
-                  <li key={valor} className="flex items-center gap-2">
+                  <li key={valor} className={cn('flex items-center gap-2', texto === 'No incluye' && 'opacity-50')}>
                     <Icono className="size-3.5 shrink-0 text-primary" />
                     <span className="flex-1 text-muted-foreground">{etiqueta}</span>
-                    <span className="font-semibold tabular-nums">{tope > 0 ? tope.toLocaleString('es') : 'Sin tope'}</span>
+                    <span className="font-semibold tabular-nums">{texto}</span>
                   </li>
                 )
               })}
             </ul>
+            {plan.modulos ? (
+              <div className="flex flex-wrap gap-1 border-t pt-2">
+                {MODULOS.map((modulo) => (
+                  <span
+                    key={modulo.id}
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-[11px]',
+                      plan.modulos?.[modulo.id] ? 'bg-primary/10 font-medium text-primary' : 'bg-muted text-muted-foreground line-through',
+                    )}
+                  >
+                    {modulo.titulo}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -163,6 +181,7 @@ function IconoPlan({ clave }: { clave: string }) {
   if (clave === 'base') return <Store className="size-5" />
   if (clave === 'pro') return <Users className="size-5" />
   if (clave === 'empresa') return <Building2 className="size-5" />
+  if (clave === 'colaborador') return <Handshake className="size-5" />
   return <Sparkles className="size-5" />
 }
 
@@ -170,6 +189,7 @@ function franja(clave: string, destacado: boolean) {
   if (destacado || clave === 'base') return 'bg-primary'
   if (clave === 'pro') return 'bg-[#53bdeb]'
   if (clave === 'empresa') return 'bg-[#027eb5]'
+  if (clave === 'colaborador') return 'bg-violet-500'
   return 'bg-emerald-300'
 }
 

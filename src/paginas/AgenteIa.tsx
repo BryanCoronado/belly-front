@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, BookOpen, Bot, Database, Handshake, LoaderCircle, MessagesSquare, Plus, Settings2, Wrench } from 'lucide-react'
+import { ArrowRight, BookOpen, Bot, CircleCheck, Database, LoaderCircle, MessagesSquare, Package, Plus, Settings2, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { guardarAgenteIa, leerAgenteIa, leerEstadoIa, type CampoIa, type EstadoIa, type ResumenAgenteIa } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
@@ -19,16 +19,17 @@ import { Conocimiento } from './agente-ia/Conocimiento'
 import { FormularioAgente, type SeccionAgente } from './agente-ia/FormularioAgente'
 
 const PESTANAS = [
-  { id: 'general', titulo: 'Cómo es', icono: Settings2 },
-  { id: 'herramientas', titulo: 'Herramientas', icono: Wrench },
-  { id: 'traspaso', titulo: 'Pasar a una persona', icono: Handshake },
+  { id: 'general', titulo: 'Cómo responde', icono: Settings2 },
+  { id: 'catalogo', titulo: 'Catálogo', icono: Package },
   { id: 'sabe', titulo: 'Lo que sabe', icono: BookOpen },
   { id: 'probar', titulo: 'Probar', icono: MessagesSquare },
 ] as const
 
 type Pestana = (typeof PESTANAS)[number]['id']
 
-const esSeccionFormulario = (p: Pestana): p is SeccionAgente => p === 'general' || p === 'herramientas' || p === 'traspaso'
+const esSeccionFormulario = (p: Pestana): p is SeccionAgente => p === 'general' || p === 'catalogo'
+
+const MODO_CATALOGO = (agente: ResumenAgenteIa) => (agente.herramientas.activo ? 'Vende con el catálogo' : agente.usar_catalogo ? 'Conoce el catálogo' : 'Sin catálogo')
 
 const MAX_AGENTES = 10
 
@@ -67,19 +68,6 @@ export function AgenteIa() {
       ) : (
         <>
           <ConexionOpenAi conexion={estado.data.conexion} />
-
-          <section className="superficie flex flex-col gap-3 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-            <p className="min-w-0 text-muted-foreground">
-              <span className="font-medium text-foreground">Para que atienda chats</span> ponlo en el reparto (por ejemplo, fuera de turno).
-            </p>
-            <Link
-              to="/asesores?tab=reparto"
-              className="inline-flex shrink-0 items-center justify-center gap-1 text-sm font-medium text-zinc-800 hover:underline"
-            >
-              Reparto de chats
-              <ArrowRight className="size-4" />
-            </Link>
-          </section>
 
           {hayBase ? (
             <div className="flex w-fit gap-1 rounded-lg bg-muted p-1">
@@ -202,8 +190,11 @@ function TarjetaAgente({ agente, activa, conectada, alElegir }: { agente: Resume
           <Badge variant={listo ? 'default' : 'secondary'}>{listo ? 'Listo' : agente.activo ? 'Sin conexión' : 'Apagado'}</Badge>
         </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
-          {agente.herramientas.activo ? 'Con herramientas · ' : ''}
-          {agente.atendidos_hoy} {agente.atendidos_hoy === 1 ? 'chat' : 'chats'} hoy
+          {agente.en_reparto === 'conectado' || agente.en_reparto === 'todos' ? (
+            `${agente.atendidos_hoy} ${agente.atendidos_hoy === 1 ? 'chat' : 'chats'} hoy · ${MODO_CATALOGO(agente)}`
+          ) : (
+            <span className="text-amber-700">No recibe chats</span>
+          )}
         </span>
       </span>
     </button>
@@ -218,8 +209,11 @@ function DetalleAgente({ id, estado, alEliminar, alVerBase }: { id: number; esta
     return <Skeleton className="h-[60vh] w-full rounded-xl" />
   }
 
+  const resumen = estado.agentes.find((a) => a.id === id)
+
   return (
     <section className="superficie min-w-0">
+      {resumen ? <UsoEnReparto agente={resumen} enPlan={estado.reparto_en_plan} conectada={estado.conexion.conectada} /> : null}
       <div className="-mx-1 overflow-x-auto border-b px-2 py-2">
         <div className="flex w-max gap-1 rounded-lg bg-muted p-1">
         {PESTANAS.map((item) => {
@@ -237,9 +231,6 @@ function DetalleAgente({ id, estado, alEliminar, alVerBase }: { id: number; esta
               <Icono className="size-4" />
               {item.titulo}
               {item.id === 'sabe' ? <span className="text-xs tabular-nums opacity-70">{detalle.data.conocimiento.length}</span> : null}
-              {item.id === 'herramientas' ? (
-                <span className={cn('size-1.5 rounded-full', detalle.data.herramientas.activo ? 'bg-emerald-500' : 'bg-zinc-300')} aria-hidden />
-              ) : null}
             </button>
           )
         })}
@@ -261,6 +252,48 @@ function DetalleAgente({ id, estado, alEliminar, alVerBase }: { id: number; esta
         {pestana === 'probar' ? <ChatPrueba idAgente={id} conectada={estado.conexion.conectada} nombre={detalle.data.nombre} /> : null}
       </div>
     </section>
+  )
+}
+
+/** Une el asistente con el Reparto de chats: si no está en un camino del reparto, nunca recibe chats. */
+function UsoEnReparto({ agente, enPlan, conectada }: { agente: ResumenAgenteIa; enPlan: boolean; conectada: boolean }) {
+  const recibe = agente.en_reparto === 'conectado' || agente.en_reparto === 'todos'
+  const listo = recibe && agente.activo && conectada
+  const texto = {
+    conectado: 'Recibe los chats que el Reparto de chats le envía.',
+    todos: 'Atiende todos los chats nuevos.',
+    suelto: 'Está en el Reparto de chats, pero ningún camino llega a él. Conéctalo con una flecha para que reciba chats.',
+    no: enPlan
+      ? 'No está en el Reparto de chats, así que no recibirá chats. Agrégalo como paso «Asistente IA».'
+      : agente.activo
+        ? 'Sin el reparto de chats solo atiende el primer asistente que creaste, y no es este.'
+        : 'Está apagado y no recibe chats.',
+  }[agente.en_reparto]
+  const vaAPlanes = !enPlan
+  const problema = !agente.activo ? 'Está apagado: ' : !conectada ? 'Falta conectar OpenAI: ' : ''
+
+  return (
+    <div
+      className={cn(
+        'flex flex-col gap-2 border-b px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between md:px-5',
+        listo ? 'bg-emerald-50/60' : 'bg-amber-50/70',
+      )}
+    >
+      <p className="flex min-w-0 items-start gap-2">
+        {listo ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" /> : <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />}
+        <span>
+          <span className="font-medium">{problema && recibe ? `${problema}los chats pasan directo a una persona. ` : ''}</span>
+          {texto}
+        </span>
+      </p>
+      <Link
+        to={vaAPlanes ? '/cuenta' : '/asesores?tab=reparto'}
+        className="inline-flex shrink-0 items-center gap-1 font-medium text-zinc-800 hover:underline"
+      >
+        {vaAPlanes ? 'Ver planes' : recibe ? 'Ver reparto' : 'Ir al reparto'}
+        <ArrowRight className="size-4" />
+      </Link>
+    </div>
   )
 }
 
