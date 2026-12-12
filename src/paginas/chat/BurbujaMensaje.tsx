@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import type { MensajeChat } from '@/api'
 import { cn } from '@/lib/utils'
 import { leerSesion } from '@/sesion'
-import { errorDeMensaje, FalloWhatsapp } from './FalloWhatsapp'
+import { errorDeMensaje, MarcaFalloWhatsapp } from './FalloWhatsapp'
 import { horaCorta } from './formato'
 import { IconoTickDoble, IconoTickSimple } from './iconosWa'
 import { InteractivoWa } from './InteractivoWa'
@@ -126,12 +126,11 @@ export function BurbujaMensaje({
             {mensaje.pendiente ? <span className="mr-auto italic">Enviando…</span> : null}
             <span>{horaCorta(mensaje.created_at)}</span>
             {entrante ? null : (
-              <EstadoEnvio estado={Number(mensaje.id_estado)} pendiente={mensaje.pendiente} claro={metaSobreMedia} />
+              <EstadoEnvio estado={Number(mensaje.id_estado)} pendiente={mensaje.pendiente} claro={metaSobreMedia} error={fallo} />
             )}
           </div>
         </div>
         {mensaje.interactivo ? <InteractivoWa interactivo={mensaje.interactivo} /> : null}
-        {fallo ? <FalloWhatsapp error={fallo} className={entrante ? 'mr-auto max-w-full' : 'ml-auto max-w-full'} /> : null}
       </div>
       {puedeResponder && !entrante ? <BotonResponder alClick={responder} /> : null}
     </div>
@@ -389,16 +388,22 @@ function Cita({
   )
 }
 
-function EstadoEnvio({ estado, pendiente, claro = false }: { estado: number; pendiente?: boolean; claro?: boolean }) {
+function EstadoEnvio({
+  estado,
+  pendiente,
+  claro = false,
+  error = null,
+}: {
+  estado: number
+  pendiente?: boolean
+  claro?: boolean
+  error?: ReturnType<typeof errorDeMensaje>
+}) {
   if (pendiente || estado === ESTADO.inicial) {
     return <Clock3 className="size-3.5" aria-label="Enviando" />
   }
   if (estado === ESTADO.error) {
-    return (
-      <span className="flex size-[15px] items-center justify-center rounded-full bg-[#ea0038] text-[10px] font-bold text-white" title="WhatsApp no lo entregó">
-        !
-      </span>
-    )
+    return <MarcaFalloWhatsapp error={error} claro={claro} />
   }
   if (estado === ESTADO.leido) {
     return <IconoTickDoble className="h-[11px] w-4 text-[#53bdeb]" aria-label="Leído" />

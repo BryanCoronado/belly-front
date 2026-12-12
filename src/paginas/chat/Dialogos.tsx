@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CircleHelp, FileText, ImageIcon, Loader2, Search, Send, Video } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ErrorSolicitud, enviarPlantilla, finalizarChat, leerMotivosCierre, leerPlantillasWhatsapp, type PlantillaWhatsapp } from '@/api'
-import { FalloWhatsapp } from './FalloWhatsapp'
+import { NotaFalloWhatsapp } from './FalloWhatsapp'
 import { Campo, CampoSelect } from '@/components/Campo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -228,8 +228,10 @@ function FormularioPlantilla({ plantillas, idConversacion, alCancelar, alEnviar 
                 ) : (
                   <p className="text-sm text-muted-foreground">Esta plantilla no pide datos. Se envía tal cual.</p>
                 )}
-                {falloPlantilla ? <FalloWhatsapp error={falloPlantilla} /> : envio.isError ? (
-                  <p className="text-sm text-destructive">{envio.error instanceof Error ? envio.error.message : 'No se pudo enviar la plantilla.'}</p>
+                {falloPlantilla ? (
+                  <NotaFalloWhatsapp error={falloPlantilla} />
+                ) : envio.isError ? (
+                  <p className="text-sm text-muted-foreground">{envio.error instanceof Error ? envio.error.message : 'No se pudo enviar la plantilla.'}</p>
                 ) : null}
               </div>
             </div>

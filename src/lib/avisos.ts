@@ -7,10 +7,9 @@ export function avisoExito(titulo: string, descripcion?: string) {
 
 export function avisoError(error: unknown, titulo = 'Algo salió mal') {
   const meta = error instanceof ErrorSolicitud ? error.meta : undefined
-  const descripcion = error instanceof Error ? error.message : 'Inténtalo de nuevo.'
   toast.error(meta?.titulo || titulo, {
-    description: meta?.solucion ? `${descripcion}\n\nCómo resolverlo: ${meta.solucion}` : descripcion,
-    duration: meta ? 12_000 : 5_000,
+    description: meta?.solucion || (error instanceof Error ? error.message : 'Inténtalo de nuevo.'),
+    duration: meta ? 8_000 : 5_000,
   })
 }
 

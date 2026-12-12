@@ -1,5 +1,7 @@
 import type { ErrorMeta, MensajeChat } from '@/api'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+
 
 export function errorDeMensaje(mensaje: MensajeChat): ErrorMeta | null {
   if (mensaje.error_meta) {
@@ -12,44 +14,60 @@ export function errorDeMensaje(mensaje: MensajeChat): ErrorMeta | null {
 
   return {
     codigo: codigo || '—',
-    titulo: 'No se entregó',
+    titulo: 'No llegó',
     motivo: codigo
-      ? `WhatsApp no entregó este mensaje (código ${codigo}).`
-      : 'WhatsApp no entregó este mensaje y no envió un código.',
-    solucion:
-      'Si es una plantilla, confírmala en Meta (aprobada, idioma y variables). Si el código es 131042, revisa la facturación de la cuenta de WhatsApp Business. Luego vuelve a enviarla.',
-    aviso: codigo ? `No se entregó (${codigo}).` : 'No se entregó.',
+      ? `WhatsApp no pudo entregar este mensaje (código ${codigo}).`
+      : 'WhatsApp no pudo entregar este mensaje.',
+    solucion: 'Si es una plantilla, revisa que esté aprobada y que el pago de Meta esté al día. Luego vuelve a enviarla.',
+    aviso: codigo ? `No llegó (${codigo}).` : 'No llegó.',
   }
 }
 
-export function FalloWhatsapp({
-  error,
-  compacto = false,
-  className,
-}: {
-  error: ErrorMeta
-  compacto?: boolean
-  className?: string
-}) {
+export function TextoFalloWhatsapp({ error }: { error: ErrorMeta }) {
   return (
-    <div
-      className={cn(
-        'rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12.5px] leading-snug text-rose-950 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-50',
-        className,
-      )}
-      role="alert"
-    >
+    <div className="space-y-1.5 text-left">
       <p className="font-medium">
         {error.titulo}
-        {error.codigo && error.codigo !== '—' ? (
-          <span className="ml-1 font-normal text-rose-800/80 dark:text-rose-200/80">({error.codigo})</span>
-        ) : null}
+        {error.codigo && error.codigo !== '—' ? <span className="ml-1 font-normal opacity-70">({error.codigo})</span> : null}
       </p>
-      <p className={cn('mt-1', compacto && 'line-clamp-4')}>{error.motivo}</p>
-      <p className="mt-1.5 text-rose-900/90 dark:text-rose-100/90">
-        <span className="font-medium">Cómo resolverlo: </span>
+      <p className="opacity-90">{error.motivo}</p>
+      <p>
+        <span className="font-medium">Qué puedes hacer: </span>
         {error.solucion}
       </p>
+    </div>
+  )
+}
+
+export function MarcaFalloWhatsapp({ error }: { error: ErrorMeta | null; claro?: boolean }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        className="pointer-events-auto flex size-[15px] shrink-0 cursor-help items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white"
+        aria-label={error?.titulo ?? 'No llegó. Pasa el cursor para ver por qué.'}
+      >
+        !
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        align="end"
+        sideOffset={8}
+        className="max-w-[18rem] flex-col items-start whitespace-normal bg-zinc-800 py-2.5 text-[12px] leading-snug text-zinc-50"
+      >
+        {error ? (
+          <TextoFalloWhatsapp error={error} />
+        ) : (
+          <p>WhatsApp no pudo entregar este mensaje.</p>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function NotaFalloWhatsapp({ error, className }: { error: ErrorMeta; className?: string }) {
+  return (
+    <div className={cn('rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] leading-snug text-amber-950 dark:bg-amber-950/30 dark:text-amber-50', className)}>
+      <TextoFalloWhatsapp error={error} />
     </div>
   )
 }
