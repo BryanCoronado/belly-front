@@ -119,6 +119,24 @@ export type DocumentoConsulta = {
   representante_cargo: string
 }
 
+export type ErrorMeta = {
+  codigo: string
+  titulo: string
+  motivo: string
+  solucion: string
+  aviso: string
+  conocido?: boolean
+}
+
+export class ErrorSolicitud extends Error {
+  meta?: ErrorMeta
+  constructor(mensaje: string, meta?: ErrorMeta) {
+    super(mensaje)
+    this.name = 'ErrorSolicitud'
+    this.meta = meta
+  }
+}
+
 type Respuesta = {
   success?: boolean
   token?: string
@@ -130,6 +148,7 @@ type Respuesta = {
   message?: string
   error?: string
   aviso?: string | null
+  error_meta?: ErrorMeta
 }
 
 export async function entrar(identificador: string, password: string): Promise<Sesion> {
@@ -385,6 +404,7 @@ export type MensajeChat = {
   media_type: string | null
   media_url: string | null
   cod_error: string | null
+  error_meta?: ErrorMeta | null
   created_at: string
   id_mensaje_whatsapp?: string | null
   mensaje_responde_contenido?: { id?: number; mensaje: string | null; contesta: string; media_type: string | null } | null
@@ -2738,7 +2758,7 @@ async function solicitar(ruta: string, { method, cuerpo, formulario, conToken = 
     marcarCuentaSuspendida((datos as unknown as { estado?: string } | null)?.estado === 'cancelada' ? 'cancelada' : 'suspendida')
   }
   if (!respuesta.ok || datos?.success === false) {
-    throw new Error(mensajeError(datos) || 'No se pudo completar la solicitud.')
+    throw new ErrorSolicitud(mensajeError(datos) || 'No se pudo completar la solicitud.', datos?.error_meta)
   }
   return datos ?? {}
 }

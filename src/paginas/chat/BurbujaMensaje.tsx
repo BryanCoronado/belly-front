@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { MensajeChat } from '@/api'
 import { cn } from '@/lib/utils'
 import { leerSesion } from '@/sesion'
+import { errorDeMensaje, FalloWhatsapp } from './FalloWhatsapp'
 import { horaCorta } from './formato'
 import { IconoTickDoble, IconoTickSimple } from './iconosWa'
 import { InteractivoWa } from './InteractivoWa'
@@ -57,6 +58,7 @@ export function BurbujaMensaje({
   const metaEnLinea =
     !soloAudio && !mensaje.media_type && !mensaje.media_url && !mensaje.pendiente && Boolean(mensaje.mensaje?.trim())
   const metaSobreMedia = mediaSola || esSticker
+  const fallo = errorDeMensaje(mensaje)
 
   function responder() {
     if (!alResponder || !wamid) return
@@ -129,6 +131,7 @@ export function BurbujaMensaje({
           </div>
         </div>
         {mensaje.interactivo ? <InteractivoWa interactivo={mensaje.interactivo} /> : null}
+        {fallo ? <FalloWhatsapp error={fallo} className={entrante ? 'mr-auto max-w-full' : 'ml-auto max-w-full'} /> : null}
       </div>
       {puedeResponder && !entrante ? <BotonResponder alClick={responder} /> : null}
     </div>
@@ -392,7 +395,7 @@ function EstadoEnvio({ estado, pendiente, claro = false }: { estado: number; pen
   }
   if (estado === ESTADO.error) {
     return (
-      <span className="flex size-[15px] items-center justify-center rounded-full bg-[#ea0038] text-[10px] font-bold text-white" title="No se envió">
+      <span className="flex size-[15px] items-center justify-center rounded-full bg-[#ea0038] text-[10px] font-bold text-white" title="WhatsApp no lo entregó">
         !
       </span>
     )
