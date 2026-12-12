@@ -103,7 +103,7 @@ export function TarjetaPlan({
             ) : null}
             {sellos.includes('elegido') ? <Badge>El más elegido</Badge> : null}
             {sellos.includes('oculto') ? <Badge variant="outline">Oculto</Badge> : null}
-            {sellos.includes('colaborador') ? <Badge className="border-violet-200 bg-violet-50 text-violet-700">Solo lo asignas tú · sin cobro</Badge> : null}
+            {sellos.includes('colaborador') ? <Badge className="border-violet-200 bg-violet-50 text-violet-700">Sin cobro · todo incluido</Badge> : null}
           </div>
         ) : null}
 

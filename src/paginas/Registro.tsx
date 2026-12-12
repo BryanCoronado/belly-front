@@ -27,7 +27,7 @@ function pasosDe(modo: ModoRegistro) {
     { titulo: 'Sobre ti', descripcion: 'Tu nombre y correo.' },
     { titulo: 'WhatsApp', descripcion: 'El número con el que atiendes.' },
     { titulo: 'Contraseña', descripcion: 'Créala tú o genera una segura.' },
-    { titulo: 'Tu plan', descripcion: 'Elige con qué plan entras. La prueba gratis empieza hoy.' },
+    { titulo: 'Tu plan', descripcion: 'Elige con qué plan entras. Si colaboras con Belly, hay un plan gratis temporal.' },
   ] as const
 }
 
@@ -782,7 +782,11 @@ function PasoPlan({
             onClick={() => alElegir(plan.clave)}
             className={cn(
               'rounded-xl border px-4 py-3 text-left transition-colors',
-              activo ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400',
+              activo
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : plan.colaborador
+                  ? 'border-violet-200 bg-violet-50 text-zinc-900 hover:border-violet-400'
+                  : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400',
             )}
           >
             <div className="flex items-start justify-between gap-3">
@@ -794,8 +798,12 @@ function PasoPlan({
                 {monto ? `${dinero(monto, moneda)}/mes` : 'Gratis'}
               </p>
             </div>
-            <p className={cn('mt-2 text-xs font-medium', activo ? 'text-emerald-200' : 'text-emerald-700')}>
-              {dias > 0 ? `${dias} ${dias === 1 ? 'día' : 'días'} de prueba desde hoy` : 'Se cobra desde el primer día'}
+            <p className={cn('mt-2 text-xs font-medium', activo ? 'text-emerald-200' : plan.colaborador ? 'text-violet-700' : 'text-emerald-700')}>
+              {plan.colaborador
+                ? 'Todo incluido, sin cobro. Invitación temporal para colaboradores.'
+                : dias > 0
+                  ? `${dias} ${dias === 1 ? 'día' : 'días'} de prueba desde hoy`
+                  : 'Se cobra desde el primer día'}
             </p>
             <p className={cn('mt-1 text-xs', activo ? 'text-white/65' : 'text-zinc-500')}>
               {[

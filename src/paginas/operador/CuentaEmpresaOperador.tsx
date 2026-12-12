@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react'
-import { Building2, FileText, MapPin, Smartphone, UserRound } from 'lucide-react'
-import type { EmpresaOperador } from '@/api'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { Building2, Copy, FileText, KeyRound, MapPin, RefreshCw, Smartphone, UserRound } from 'lucide-react'
+import { cambiarClaveEmpresa, type EmpresaOperador } from '@/api'
+import { Campo } from '@/components/Campo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { avisoError, avisoExito } from '@/lib/avisos'
 import { enlaceWhatsapp, etiquetaPais, formatearTelefono } from '@/lib/paises'
 import { cn } from '@/lib/utils'
 
@@ -113,6 +116,8 @@ function Ficha({ empresa, alSuscripcion }: { empresa: EmpresaOperador; alSuscrip
           )}
         </Seccion>
 
+        <ClaveAdmin empresa={empresa} />
+
         <Seccion icono={Building2} titulo="Uso del mes">
           <Dato titulo="Chats" valor={`${empresa.uso?.conversaciones ?? 0} / ${empresa.limites?.conversaciones || '∞'}`} />
           <Dato titulo="Personas" valor={`${empresa.uso?.personas ?? empresa.personas} / ${empresa.limites?.personas || '∞'}`} />
@@ -126,6 +131,98 @@ function Ficha({ empresa, alSuscripcion }: { empresa: EmpresaOperador; alSuscrip
       </div>
     </>
   )
+}
+
+function ClaveAdmin({ empresa }: { empresa: EmpresaOperador }) {
+  const [clave, setClave] = useState('')
+  const [copiado, setCopiado] = useState(false)
+  const guardar = useMutation({
+    mutationFn: () => cambiarClaveEmpresa(empresa.id, clave),
+    onSuccess: () => {
+      avisoExito('Contraseña actualizada', 'El admin entra con esta clave. Las sesiones abiertas se cerraron.')
+    },
+    onError: (error) => avisoError(error, 'No se pudo cambiar la contraseña'),
+  })
+
+  function enviar(evento: FormEvent) {
+    evento.preventDefault()
+    if (clave.length < 8) {
+      avisoError(new Error('Mínimo 8 caracteres.'), 'Revisa la contraseña')
+      return
+    }
+    if (!/[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(clave) || !/\d/.test(clave)) {
+      avisoError(new Error('Usa letras y números.'), 'Revisa la contraseña')
+      return
+    }
+    guardar.mutate()
+  }
+
+  return (
+    <Seccion icono={KeyRound} titulo="Contraseña del admin">
+      <form className="space-y-3" onSubmit={enviar}>
+        <p className="text-sm text-muted-foreground">
+          La pones tú, sin la actual. Sirve si olvidó la clave. {empresa.admin_usuario ? `Usuario: @${empresa.admin_usuario}` : null}
+        </p>
+        <Campo
+          etiqueta="Nueva contraseña"
+          type="text"
+          value={clave}
+          onChange={(evento) => setClave(evento.target.value)}
+          autoComplete="new-password"
+          ayuda="Mínimo 8 caracteres, con letras y números."
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setClave(generarClave())
+              setCopiado(false)
+            }}
+          >
+            <RefreshCw />
+            Generar
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!clave}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(clave)
+                setCopiado(true)
+                window.setTimeout(() => setCopiado(false), 1500)
+              } catch {
+                avisoError(new Error('No se pudo copiar.'), 'Copia')
+              }
+            }}
+          >
+            <Copy />
+            {copiado ? 'Copiada' : 'Copiar'}
+          </Button>
+          <Button type="submit" size="sm" disabled={guardar.isPending || clave.length < 8}>
+            Guardar clave
+          </Button>
+        </div>
+      </form>
+    </Seccion>
+  )
+}
+
+function generarClave(largo = 12): string {
+  const letras = 'abcdefghijkmnopqrstuvwxyz'
+  const mayus = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const nums = '23456789'
+  const todos = letras + mayus + nums
+  const base = [
+    letras[Math.floor(Math.random() * letras.length)],
+    mayus[Math.floor(Math.random() * mayus.length)],
+    nums[Math.floor(Math.random() * nums.length)],
+  ]
+  const resto = Array.from({ length: Math.max(0, largo - base.length) }, () => todos[Math.floor(Math.random() * todos.length)])
+  return [...base, ...resto].sort(() => Math.random() - 0.5).join('')
 }
 
 function Seccion({ icono: Icono, titulo, children }: { icono: typeof UserRound; titulo: string; children: ReactNode }) {

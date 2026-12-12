@@ -337,7 +337,7 @@ export function PlanesOperador() {
               </fieldset>
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>
-                  {edicion.colaborador ? 'Disponible para asignar' : 'Se ofrece en Membresía y al registrarse'}
+                  {edicion.colaborador ? 'Se ofrece al registrarse (no en Membresía)' : 'Se ofrece en Membresía y al registrarse'}
                   <span className="block text-xs text-muted-foreground">Apagado: las empresas que ya lo tienen lo siguen usando.</span>
                 </span>
                 <Switch checked={edicion.activo !== false} onCheckedChange={(v) => setEdicion({ ...edicion, activo: v })} />

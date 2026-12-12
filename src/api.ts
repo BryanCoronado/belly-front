@@ -971,6 +971,10 @@ export async function eliminarPlan(id: number): Promise<void> {
   await solicitar(`/v1/configuracion/planes/${id}`, { method: 'DELETE', conToken: true })
 }
 
+export async function cambiarClaveEmpresa(idEmpresa: number, password: string): Promise<void> {
+  await solicitar(`/v1/configuracion/empresas/${idEmpresa}/clave`, { method: 'PUT', cuerpo: { password }, conToken: true })
+}
+
 export async function asignarPlanEmpresa(idEmpresa: number, id_plan: number): Promise<void> {
   await solicitar(`/v1/configuracion/empresas/${idEmpresa}/plan`, {
     method: 'PUT',
