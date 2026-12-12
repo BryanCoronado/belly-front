@@ -18,7 +18,7 @@ import { useWhatsappConectado } from '@/hooks/use-whatsapp'
 import { cn } from '@/lib/utils'
 import { avisoInfo } from '@/lib/avisos'
 import { useModulosPlan } from '@/lib/modulosPlan'
-import { cerrarSesion, esAdministrador, nombreVisible, type UsuarioSesion } from '@/sesion'
+import { cerrarSesion, esAdministrador, nombreVisible, salirImpersonacion, type UsuarioSesion } from '@/sesion'
 
 type Props = {
   usuario: UsuarioSesion
@@ -120,10 +120,17 @@ export function RailWhatsapp({ usuario, className }: Props) {
             <DropdownMenuSeparator />
             <ItemsAyudaBelly />
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={salir}>
-              <LogOut />
-              Cerrar sesión
-            </DropdownMenuItem>
+            {usuario.impersonando ? (
+              <DropdownMenuItem onClick={salirImpersonacion}>
+                <LogOut />
+                Volver al panel
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onClick={salir}>
+                <LogOut />
+                Cerrar sesión
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

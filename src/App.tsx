@@ -31,6 +31,7 @@ import { Citas } from '@/paginas/citas/Citas'
 import { NuevoRecordatorio } from '@/paginas/recordatorios/NuevoRecordatorio'
 import { Recordatorios } from '@/paginas/recordatorios/Recordatorios'
 import { EmpresasOperador } from '@/paginas/operador/EmpresasOperador'
+import { EntrarComo } from '@/paginas/operador/EntrarComo'
 import { InicioOperador } from '@/paginas/operador/InicioOperador'
 import { PagosOperador } from '@/paginas/operador/PagosOperador'
 import { PlanesOperador } from '@/paginas/operador/PlanesOperador'
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/acceso" element={<LoginDueño />} />
         <Route path="/registro" element={<Registro />} />
+        <Route path="/entrar-como" element={<EntrarComo />} />
         <Route path="/c/:slug/p/:id" element={<CatalogoPublico />} />
         <Route path="/c/:slug" element={<CatalogoPublico />} />
         <Route element={<LayoutOperador />}>

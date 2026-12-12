@@ -9,6 +9,7 @@ export type UsuarioSesion = {
   foto?: string | null
   sudo?: number
   operador?: boolean
+  impersonando?: boolean
   modo_ahorro?: boolean
   cuenta?: EstadoCuenta
 }
@@ -62,8 +63,12 @@ const CLAVE_VENCIDA = 'belly.sesion.vencida'
 const CLAVE_MOTIVO = 'belly.sesion.motivo'
 let expulsando = false
 
+function crudoSesion(): string | null {
+  return sessionStorage.getItem(CLAVE) ?? localStorage.getItem(CLAVE)
+}
+
 export function leerSesion(): Sesion | null {
-  const crudo = localStorage.getItem(CLAVE)
+  const crudo = crudoSesion()
   if (!crudo) {
     return null
   }
@@ -75,7 +80,11 @@ export function leerSesion(): Sesion | null {
     }
     if (tokenVencido(sesion.token)) {
       marcarSesionVencida()
-      localStorage.removeItem(CLAVE)
+      if (sessionStorage.getItem(CLAVE)) {
+        sessionStorage.removeItem(CLAVE)
+      } else {
+        localStorage.removeItem(CLAVE)
+      }
       return null
     }
     return sesion
@@ -86,7 +95,13 @@ export function leerSesion(): Sesion | null {
 
 export function guardarSesion(sesion: Sesion) {
   sessionStorage.removeItem(CLAVE_VENCIDA)
-  localStorage.setItem(CLAVE, JSON.stringify(sesion))
+  const texto = JSON.stringify(sesion)
+  if (sesion.usuario.impersonando) {
+    sessionStorage.setItem(CLAVE, texto)
+  } else {
+    sessionStorage.removeItem(CLAVE)
+    localStorage.setItem(CLAVE, texto)
+  }
   window.dispatchEvent(new Event('belly-sesion'))
 }
 
@@ -113,7 +128,16 @@ export function marcarCuentaSuspendida(estado: 'suspendida' | 'cancelada' = 'sus
 }
 
 export function cerrarSesion() {
+  if (sessionStorage.getItem(CLAVE)) {
+    sessionStorage.removeItem(CLAVE)
+    return
+  }
   localStorage.removeItem(CLAVE)
+}
+
+export function salirImpersonacion() {
+  sessionStorage.removeItem(CLAVE)
+  window.location.replace('/operador/empresas')
 }
 
 /** El API rechazó el token (vencido o inválido): borra la sesión y manda al login. */
@@ -140,8 +164,9 @@ function echarDeLaSesion(motivo: MotivoCierre) {
   expulsando = true
   sessionStorage.setItem(CLAVE_MOTIVO, motivo)
   marcarSesionVencida()
+  const impersonando = Boolean(sessionStorage.getItem(CLAVE))
   cerrarSesion()
-  window.location.replace(ruta.startsWith('/operador') ? '/acceso' : '/')
+  window.location.replace(impersonando ? '/operador/empresas' : ruta.startsWith('/operador') ? '/acceso' : '/')
 }
 
 export function consumirSesionVencida(): boolean {

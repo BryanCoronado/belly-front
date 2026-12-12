@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Building2, Copy, FileText, KeyRound, MapPin, RefreshCw, Smartphone, UserRound } from 'lucide-react'
-import { cambiarClaveEmpresa, type EmpresaOperador } from '@/api'
+import { Building2, Copy, FileText, KeyRound, LogIn, MapPin, RefreshCw, Smartphone, UserRound } from 'lucide-react'
+import { abrirSesionEmpresa, cambiarClaveEmpresa, entrarComoEmpresa, type EmpresaOperador } from '@/api'
 import { Campo } from '@/components/Campo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -116,6 +116,7 @@ function Ficha({ empresa, alSuscripcion }: { empresa: EmpresaOperador; alSuscrip
           )}
         </Seccion>
 
+        <EntrarComoAdmin empresa={empresa} />
         <ClaveAdmin empresa={empresa} />
 
         <Seccion icono={Building2} titulo="Uso del mes">
@@ -130,6 +131,21 @@ function Ficha({ empresa, alSuscripcion }: { empresa: EmpresaOperador; alSuscrip
         </Button>
       </div>
     </>
+  )
+}
+
+function EntrarComoAdmin({ empresa }: { empresa: EmpresaOperador }) {
+  const entrar = useMutation({
+    mutationFn: () => entrarComoEmpresa(empresa.id),
+    onSuccess: (sesion) => abrirSesionEmpresa(sesion),
+    onError: (error) => avisoError(error, 'No se pudo entrar a esa cuenta'),
+  })
+
+  return (
+    <Button className="w-full" onClick={() => entrar.mutate()} disabled={entrar.isPending}>
+      <LogIn />
+      Entrar como esta empresa
+    </Button>
   )
 }
 

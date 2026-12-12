@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CreditCard, Search, Smartphone, UserRound } from 'lucide-react'
-import { asignarPlanEmpresa, cambiarEstadoEmpresa, listarEmpresasOperador, listarPlanes, type EmpresaOperador } from '@/api'
+import { Building2, CreditCard, LogIn, Search, Smartphone, UserRound } from 'lucide-react'
+import { abrirSesionEmpresa, asignarPlanEmpresa, cambiarEstadoEmpresa, entrarComoEmpresa, listarEmpresasOperador, listarPlanes, type EmpresaOperador } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +29,11 @@ export function EmpresasOperador() {
       void cliente.invalidateQueries({ queryKey: CLAVE })
     },
     onError: (error) => avisoError(error, 'No se pudo cambiar el estado'),
+  })
+  const entrar = useMutation({
+    mutationFn: (id: number) => entrarComoEmpresa(id),
+    onSuccess: (sesion) => abrirSesionEmpresa(sesion),
+    onError: (error) => avisoError(error, 'No se pudo entrar a esa cuenta'),
   })
   const plan = useMutation({
     mutationFn: ({ id, id_plan }: { id: number; id_plan: number }) => asignarPlanEmpresa(id, id_plan),
@@ -155,6 +160,10 @@ export function EmpresasOperador() {
         ]}
         acciones={(fila) => (
           <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" onClick={() => entrar.mutate(fila.id)} disabled={entrar.isPending}>
+              <LogIn />
+              Entrar
+            </Button>
             <Button size="sm" variant="outline" onClick={() => setFicha(fila)}>
               <UserRound />
               Cuenta

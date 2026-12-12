@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { registrarModuloReciente } from '@/lib/modulosRecientes'
 import { RailWhatsapp } from '@/paginas/chat/RailWhatsapp'
 import { cuentaBloqueada, esAdministrador, esOperador, leerSesion, type UsuarioSesion } from '@/sesion'
+import { BarraImpersonacion } from './BarraImpersonacion'
 import { BarraLateral } from './BarraLateral'
 import { rutasPermitidas, useGruposMenu } from './menuPermitido'
 import { PanelSeccionWa } from './PanelSeccionWa'
@@ -56,7 +57,7 @@ export function LayoutApp() {
   if (esOperador(sesion.usuario)) {
     return <Navigate to="/operador" replace />
   }
-  if (cuentaBloqueada(sesion.usuario.cuenta)) {
+  if (cuentaBloqueada(sesion.usuario.cuenta) && !sesion.usuario.impersonando) {
     if (!esAdministrador(sesion.usuario)) {
       return <CuentaPausada usuario={sesion.usuario} />
     }
@@ -83,6 +84,7 @@ function LayoutChatInmersivo({ usuario, ruta }: PropsLayout) {
       <TransformacionModo />
       {movil ? null : <RailWhatsapp usuario={usuario} />}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--wa-lista)]">
+        <BarraImpersonacion usuario={usuario} />
         <AvisoCuenta usuario={usuario} ruta={ruta} />
         <Contenido ruta={ruta} pantallaCompleta />
       </main>
@@ -108,6 +110,7 @@ function LayoutEscritorio({ usuario, ruta }: PropsLayout) {
         {lab ? null : <RailWhatsapp usuario={usuario} />}
         {conPanel && seccion ? <PanelSeccionWa seccion={seccion} ruta={ruta} usuario={usuario} /> : null}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+          <BarraImpersonacion usuario={usuario} />
           {chatWa || lab ? null : (
             <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-[var(--wa-borde)] bg-[var(--wa-cabecera)] px-6">
               <span className="truncate text-[17px] font-medium text-[var(--wa-texto)]">{titulo}</span>
@@ -139,6 +142,7 @@ function LayoutMovil({ usuario, ruta }: PropsLayout) {
       <TransformacionModo />
       {inmersivo ? null : <BarraLateral usuario={usuario} />}
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
+        <BarraImpersonacion usuario={usuario} />
         {inmersivo || pantallaCompleta ? null : (
           <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-3 text-foreground">
             <SidebarTrigger className="-ml-1" />

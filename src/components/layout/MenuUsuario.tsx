@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import { avisoInfo } from '@/lib/avisos'
-import { cerrarSesion, esAdministrador, nombreVisible, type UsuarioSesion } from '@/sesion'
+import { cerrarSesion, esAdministrador, nombreVisible, salirImpersonacion, type UsuarioSesion } from '@/sesion'
 
 export function MenuUsuario({ usuario }: { usuario: UsuarioSesion }) {
   const navegar = useNavigate()
@@ -65,10 +65,17 @@ export function MenuUsuario({ usuario }: { usuario: UsuarioSesion }) {
             <DropdownMenuSeparator />
             <ItemsAyudaBelly />
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={salir}>
-              <LogOut />
-              Cerrar sesión
-            </DropdownMenuItem>
+            {usuario.impersonando ? (
+              <DropdownMenuItem onClick={salirImpersonacion}>
+                <LogOut />
+                Volver al panel
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onClick={salir}>
+                <LogOut />
+                Cerrar sesión
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

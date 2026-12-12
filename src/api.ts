@@ -975,6 +975,22 @@ export async function cambiarClaveEmpresa(idEmpresa: number, password: string): 
   await solicitar(`/v1/configuracion/empresas/${idEmpresa}/clave`, { method: 'PUT', cuerpo: { password }, conToken: true })
 }
 
+export async function entrarComoEmpresa(idEmpresa: number): Promise<Sesion> {
+  const datos = await solicitar(`/v1/configuracion/empresas/${idEmpresa}/entrar`, { method: 'POST', conToken: true })
+  if (!datos.token || !datos.usuario) {
+    throw new Error('No se pudo entrar a esa cuenta.')
+  }
+  return { token: datos.token, usuario: { ...datos.usuario, impersonando: true } }
+}
+
+export function abrirSesionEmpresa(sesion: Sesion) {
+  const url = `${window.location.origin}/entrar-como#${encodeURIComponent(JSON.stringify(sesion))}`
+  const ventana = window.open(url, '_blank')
+  if (!ventana) {
+    throw new Error('El navegador bloqueó la ventana. Permite ventanas emergentes y vuelve a intentar.')
+  }
+}
+
 export async function asignarPlanEmpresa(idEmpresa: number, id_plan: number): Promise<void> {
   await solicitar(`/v1/configuracion/empresas/${idEmpresa}/plan`, {
     method: 'PUT',
