@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Building2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { listarEmpresasOperador } from '@/api'
+import { etiquetaPais, formatearTelefono } from '@/lib/paises'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Skeleton } from '@/components/ui/skeleton'
 import { nombreVisible, leerSesion } from '@/sesion'
@@ -53,6 +54,10 @@ export function InicioOperador() {
                 <Building2 className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{fila.nombre}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {formatearTelefono(fila.admin_celular)}
+                    {fila.codigo_pais ? ` · ${etiquetaPais(fila.codigo_pais)}` : ''}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">{fila.admin_correo || fila.admin_nombre || '—'}</p>
                 </div>
                 <span className="text-xs text-muted-foreground">{fila.plan_nombre || fila.plan}</span>

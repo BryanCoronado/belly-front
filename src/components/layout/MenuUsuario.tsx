@@ -1,5 +1,6 @@
 import { ChevronsUpDown, LogOut, UserRound, Wallet } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { ItemsAyudaBelly } from '@/components/AyudaBelly'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -61,6 +62,9 @@ export function MenuUsuario({ usuario }: { usuario: UsuarioSesion }) {
               <UserRound />
               Mi perfil
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <ItemsAyudaBelly />
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={salir}>
               <LogOut />
               Cerrar sesión

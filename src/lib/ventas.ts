@@ -2,10 +2,13 @@ import type { EstadoCuenta } from '@/sesion'
 import { dinero } from '@/lib/adicionales'
 import { montoProximo, rangoPeriodo } from '@/lib/suscripcion'
 
-const WHATSAPP_VENTAS = '51917080235'
+export const WHATSAPP_VENTAS = '51917080235'
+export const TELEFONO_BELLY = '+51 917 080 235'
+export const COMUNIDAD_WHATSAPP = 'https://chat.whatsapp.com/G8MFNG3zZnO5Wmc8W2g0aS'
 
-export function enlaceVentas(texto: string) {
-  return `https://wa.me/${WHATSAPP_VENTAS}?text=${encodeURIComponent(texto)}`
+export function enlaceVentas(texto?: string) {
+  const base = `https://wa.me/${WHATSAPP_VENTAS}`
+  return texto ? `${base}?text=${encodeURIComponent(texto)}` : base
 }
 
 export function montoPendiente(cuenta?: EstadoCuenta | null) {

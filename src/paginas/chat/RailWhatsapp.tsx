@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { LayoutDashboard, LogOut, Settings, UserRound } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { leerContadoresChat } from '@/api'
+import { ItemsAyudaBelly } from '@/components/AyudaBelly'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -116,6 +117,8 @@ export function RailWhatsapp({ usuario, className }: Props) {
               <UserRound />
               Mi perfil
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <ItemsAyudaBelly />
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={salir}>
               <LogOut />

@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarX2, CheckCircle2, Clock, Lock, Receipt, Wallet } 
 import { motion, useReducedMotion } from 'motion/react'
 import { Link, Navigate } from 'react-router-dom'
 import { cambiarRenovacion, leerCostosWhatsapp, leerCuentaEmpresa, type CuentaEmpresa } from '@/api'
+import { BotonComunidad, BotonContactoBelly } from '@/components/AyudaBelly'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { IconoWhatsapp } from '@/components/IconoWhatsapp'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
@@ -37,6 +38,17 @@ function PanelCuenta() {
   return (
     <div className="space-y-10">
       <CabeceraPagina titulo="Membresía" descripcion="Lo que tienes hoy, cuánto usas y cómo mejorar tu plan." />
+
+      <section className="superficie flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="font-heading text-lg font-bold tracking-[-0.03em]">Comunidad Belly</h2>
+          <p className="text-sm text-muted-foreground">Entra al grupo de WhatsApp o escríbenos directo si te trabas.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <BotonComunidad />
+          <BotonContactoBelly />
+        </div>
+      </section>
 
       {consulta.isPending || !consulta.data ? (
         <div className="space-y-4">

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Leaf } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { BotonComunidad } from '@/components/AyudaBelly'
 import { BotonTema } from '@/components/BotonTema'
 import { TransformacionModo } from '@/components/TransformacionModo'
 import { TransicionPagina } from '@/components/TransicionPagina'
@@ -200,6 +201,7 @@ function PildoraAhorro({ ahorro }: { ahorro: boolean }) {
 function AccionesCabecera({ ahorro }: { ahorro: boolean }) {
   return (
     <div className="ml-auto flex items-center gap-2">
+      <BotonComunidad className="hidden md:inline-flex" />
       <AvisoMeta />
       <BandejaAvisos />
       <BotonTema />

@@ -1,5 +1,6 @@
 import { ChevronRight, Leaf } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { BotonComunidad, BotonContactoBelly } from '@/components/AyudaBelly'
 import { LogoMarca } from '@/components/Marca'
 import { useWhatsappConectado } from '@/hooks/use-whatsapp'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -82,6 +83,10 @@ export function BarraLateral({ usuario }: { usuario: UsuarioSesion }) {
       </SidebarContent>
 
       <SidebarFooter className="border-t">
+        <div className="grid gap-1.5 px-1 group-data-[collapsible=icon]:hidden">
+          <BotonComunidad className="h-9 w-full justify-start text-[13px]" />
+          <BotonContactoBelly className="h-9 w-full justify-start text-[13px]" />
+        </div>
         <MenuUsuario usuario={usuario} />
       </SidebarFooter>
       <SidebarRail />

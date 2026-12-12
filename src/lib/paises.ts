@@ -37,3 +37,24 @@ export function paisPorCodigo(codigo: string): Pais {
 export function soloDigitos(valor: string): string {
   return valor.replace(/\D/g, '')
 }
+
+export function etiquetaPais(codigo: string | null | undefined): string {
+  const limpio = soloDigitos(codigo ?? '')
+  if (!limpio) return '—'
+  const pais = PAISES_TELEFONO.find((item) => item.codigo === limpio)
+  return pais ? `${pais.bandera} ${pais.nombre}` : `+${limpio}`
+}
+
+export function formatearTelefono(valor: string | null | undefined): string {
+  const limpio = soloDigitos(valor ?? '')
+  if (!limpio) return '—'
+  const pais = [...PAISES_TELEFONO].sort((a, b) => b.codigo.length - a.codigo.length).find((item) => limpio.startsWith(item.codigo))
+  if (!pais) return `+${limpio}`
+  const local = limpio.slice(pais.codigo.length)
+  return `${pais.bandera} +${pais.codigo}${local ? ` ${local}` : ''}`
+}
+
+export function enlaceWhatsapp(valor: string | null | undefined): string | null {
+  const limpio = soloDigitos(valor ?? '')
+  return limpio.length >= 8 ? `https://wa.me/${limpio}` : null
+}

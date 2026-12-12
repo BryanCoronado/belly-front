@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CreditCard, Search, Smartphone } from 'lucide-react'
+import { Building2, CreditCard, Search, Smartphone, UserRound } from 'lucide-react'
 import { asignarPlanEmpresa, cambiarEstadoEmpresa, listarEmpresasOperador, listarPlanes, type EmpresaOperador } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { TablaResponsiva } from '@/components/TablaResponsiva'
@@ -8,7 +8,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { avisoError, avisoExito } from '@/lib/avisos'
+import { etiquetaPais, formatearTelefono } from '@/lib/paises'
 import { fechaSuscripcion, quedanDias } from '@/lib/suscripcion'
+import { CuentaEmpresaOperador } from './CuentaEmpresaOperador'
 import { SuscripcionEmpresa } from './SuscripcionEmpresa'
 
 const CLAVE = ['operador-empresas']
@@ -16,6 +18,7 @@ const CLAVE = ['operador-empresas']
 export function EmpresasOperador() {
   const cliente = useQueryClient()
   const [busqueda, setBusqueda] = useState('')
+  const [ficha, setFicha] = useState<EmpresaOperador | null>(null)
   const [suscripcion, setSuscripcion] = useState<EmpresaOperador | null>(null)
   const consulta = useQuery({ queryKey: CLAVE, queryFn: listarEmpresasOperador })
   const planes = useQuery({ queryKey: ['operador-planes'], queryFn: () => listarPlanes() })
@@ -43,7 +46,8 @@ export function EmpresasOperador() {
       return filas
     }
     return filas.filter((fila) =>
-      [fila.nombre, fila.admin_nombre, fila.admin_correo].some((valor) => valor.toLowerCase().includes(q)),
+      [fila.nombre, fila.admin_nombre, fila.admin_correo, fila.admin_celular, fila.admin_usuario, fila.numero_doc, fila.slug, etiquetaPais(fila.codigo_pais)]
+        .some((valor) => (valor ?? '').toLowerCase().includes(q)),
     )
   }, [filas, busqueda])
 
@@ -51,7 +55,7 @@ export function EmpresasOperador() {
     <div className="space-y-6">
       <CabeceraPagina
         titulo="Empresas"
-        descripcion="Cuentas, su plan y cuánto están usando. Puedes cambiarles el plan o pausarlas."
+        descripcion="Cuentas con el teléfono y el país con el que se registraron. Puedes ver el detalle, cambiarles el plan o pausarlas."
       />
 
       <div className="relative max-w-sm">
@@ -59,7 +63,7 @@ export function EmpresasOperador() {
         <Input
           value={busqueda}
           onChange={(evento) => setBusqueda(evento.target.value)}
-          placeholder="Buscar empresa o correo"
+          placeholder="Buscar empresa, correo, teléfono o país"
           className="pl-9"
         />
       </div>
@@ -90,8 +94,13 @@ export function EmpresasOperador() {
               <div className="min-w-0">
                 <p className="truncate">{fila.admin_nombre || '—'}</p>
                 <p className="truncate text-xs text-muted-foreground">{fila.admin_correo || ''}</p>
+                <p className="truncate text-xs text-muted-foreground">{formatearTelefono(fila.admin_celular)}</p>
               </div>
             ),
+          },
+          {
+            titulo: 'País',
+            celda: (fila) => <span className="text-sm">{etiquetaPais(fila.codigo_pais)}</span>,
           },
           {
             titulo: 'Plan',
@@ -146,6 +155,10 @@ export function EmpresasOperador() {
         ]}
         acciones={(fila) => (
           <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setFicha(fila)}>
+              <UserRound />
+              Cuenta
+            </Button>
             <Button size="sm" variant="outline" onClick={() => setSuscripcion(fila)}>
               <CreditCard />
               Suscripción
@@ -162,6 +175,14 @@ export function EmpresasOperador() {
         )}
       />
 
+      <CuentaEmpresaOperador
+        empresa={ficha}
+        alCerrar={() => setFicha(null)}
+        alSuscripcion={(empresa) => {
+          setFicha(null)
+          setSuscripcion(empresa)
+        }}
+      />
       <SuscripcionEmpresa empresa={suscripcion} alCerrar={() => setSuscripcion(null)} />
     </div>
   )

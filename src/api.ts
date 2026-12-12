@@ -913,8 +913,22 @@ export type EmpresaOperador = {
   creada: string | null
   personas: number
   whatsapp: boolean
+  whatsapp_numeros?: string[]
   admin_nombre: string
   admin_correo: string
+  admin_celular?: string
+  admin_usuario?: string
+  slug?: string
+  codigo_pais?: string
+  correo?: string
+  tipo_doc?: string
+  numero_doc?: string
+  razon_social?: string
+  direccion_fiscal?: string
+  ubigeo?: string
+  representante_nombre?: string
+  estado_sunat?: string
+  condicion_sunat?: string
 }
 
 export async function listarEmpresasOperador(): Promise<EmpresaOperador[]> {
