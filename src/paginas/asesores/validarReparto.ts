@@ -94,7 +94,7 @@ export function validarReparto(definicion: DefinicionReparto, catalogo: Catalogo
         if (!catalogo.personas.some((p) => p.id === Number(d.id_usuario))) mal('Elige a quién se asigna el chat mientras responde el bot.')
         const flujos = catalogo.flujos ?? []
         const idFlujo = Number(d.id_flujo ?? 0)
-        if (idFlujo > 0 && !flujos.some((f) => f.id === idFlujo)) mal('El flujo elegido ya no existe. Elige otro o «Cualquier flujo activo».')
+        if (idFlujo > 0 && !flujos.some((f) => f.id === idFlujo)) mal('El flujo elegido ya no existe. Elige otro o «El flujo activo más antiguo».')
         else if (idFlujo > 0 && flujos.some((f) => f.id === idFlujo && !f.activo)) ojo('Ese flujo está pausado: actívalo en Respuestas automáticas o elige otro.')
         else if (!flujos.some((f) => f.activo)) ojo('No hay ningún flujo activo. Activa uno en Respuestas automáticas para que el bot conteste.')
         break

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react'
+import { Copy, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { leerGruposAtencion, type DatosPaso, type TipoArchivoFlujo } from '@/api'
@@ -13,7 +13,7 @@ import { useModoAhorro } from '@/lib/modo-ahorro'
 import { cn } from '@/lib/utils'
 import type { NodoRF } from './conversion'
 import { etiquetaTurnoGrupo } from '../asesores/tiposReparto'
-import { Area, Avanzado, FilaOpcion, Nota, Numero, Pausa, Seleccion, SinRespuesta, SubirArchivo, Texto } from './controles'
+import { Area, Avanzado, FilaOpcion, Nota, Numero, Palabras, Pausa, Seleccion, SinRespuesta, SubirArchivo, Texto } from './controles'
 import { FormAsesor, FormDividir, FormTemperatura } from './FormsDeDecision'
 import {
   LARGO_BOTON,
@@ -28,7 +28,6 @@ import {
   VALIDACIONES,
   camposDe,
   opcionesDe,
-  resumenInicio,
   texto,
 } from './tipos'
 
@@ -38,14 +37,13 @@ type Props = {
   alCambiar: (datos: DatosPaso) => void
   alDuplicar: () => void
   alEliminar: () => void
-  alConfigurar: () => void
 }
 
 const ENVIA_MENSAJE = ['mensaje', 'catalogo', 'ubicacion', 'botones', 'lista', 'pregunta', 'formulario', 'asesor', 'fin']
 const ESPERA_RESPUESTA = ['botones', 'lista', 'pregunta', 'formulario']
 const MAX_CAMPOS = 8
 
-export function PanelNodo({ nodo, variables, alCambiar, alDuplicar, alEliminar, alConfigurar }: Props) {
+export function PanelNodo({ nodo, variables, alCambiar, alDuplicar, alEliminar }: Props) {
   const { tipo, datos, problemas } = nodo.data
   const meta = META[tipo]
   const Icono = meta.icono
@@ -75,7 +73,7 @@ export function PanelNodo({ nodo, variables, alCambiar, alDuplicar, alEliminar, 
           </div>
         ) : null}
 
-        {tipo === 'inicio' ? <ResumenInicio datos={datos} alConfigurar={alConfigurar} /> : null}
+        {tipo === 'inicio' ? <AjustesInicio datos={datos} poner={poner} /> : null}
         {tipo === 'mensaje' ? <FormMensaje datos={datos} poner={poner} variables={variables} /> : null}
         {tipo === 'catalogo' ? <FormCatalogo datos={datos} poner={poner} /> : null}
         {tipo === 'botones' ? <FormBotones datos={datos} poner={poner} variables={variables} /> : null}
@@ -131,18 +129,41 @@ export function PanelNodo({ nodo, variables, alCambiar, alDuplicar, alEliminar, 
   )
 }
 
-/** El inicio solo muestra un resumen: todo se configura en la ventana «Configurar flujo». */
-function ResumenInicio({ datos, alConfigurar }: { datos: DatosPaso; alConfigurar: () => void }) {
+const PALABRAS_ASESOR = ['asesor', 'agente', 'humano', 'persona', 'operador']
+
+/** El inicio no decide quién atiende: eso vive en Reparto. Aquí solo queda qué hacer si el cliente se traba. */
+function AjustesInicio({ datos, poner }: { datos: DatosPaso; poner: (parcial: DatosPaso) => void }) {
+  const palabrasAsesor = Array.isArray(datos.palabras_asesor) ? (datos.palabras_asesor as string[]) : PALABRAS_ASESOR
+
   return (
-    <div className="space-y-3">
-      <div className="rounded-lg border bg-zinc-50 p-3 text-sm text-muted-foreground">{resumenInicio(datos)}</div>
-      <Button className="w-full" onClick={alConfigurar}>
-        <Settings2 />
-        Configurar flujo
-      </Button>
+    <div className="space-y-4">
       <Nota>
-        Aquí solo defines cuándo arranca el bot y con qué contactos. Turnos, horarios y quién atiende están en <b>Asesores</b>.
+        Este flujo no elige a quién le llega el chat. En <b>Reparto de chats</b>, el camino que deba usar este guion tiene que terminar en <b>Usar respuestas automáticas</b> y elegir este flujo. Si ese camino termina en un asistente de IA, este flujo no corre.
       </Nota>
+      <Palabras
+        etiqueta="Si escribe esto, pasa con una persona"
+        valores={palabrasAsesor}
+        alCambiar={(v) => poner({ palabras_asesor: v })}
+        ayuda="Tiene que ser el mensaje completo. Ejemplo: asesor."
+        ejemplo="Ej: asesor"
+      />
+      <Area
+        etiqueta="Mensaje al pasarlo"
+        valor={texto(datos, 'mensaje_asesor')}
+        alCambiar={(v) => poner({ mensaje_asesor: v })}
+        variables={['asesor']}
+        max={1000}
+        opcional
+        ayuda="Si lo dejas vacío se envía: «Perfecto, un asesor te atenderá en breve.»"
+      />
+      <Numero
+        etiqueta="Si no se entiende, ¿cuántas veces se le vuelve a preguntar?"
+        valor={Number(datos.max_intentos ?? 3)}
+        min={1}
+        max={5}
+        alCambiar={(v) => poner({ max_intentos: v })}
+        ayuda="Al llegar a este número, el chat pasa con una persona."
+      />
     </div>
   )
 }

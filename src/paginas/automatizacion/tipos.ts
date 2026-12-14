@@ -46,7 +46,7 @@ export type MetaPaso = {
 export const META: Record<TipoPaso, MetaPaso> = {
   inicio: {
     titulo: 'Inicio',
-    descripcion: 'Cuándo empieza el flujo',
+    descripcion: 'El guion que sigue el bot',
     icono: Zap,
     color: '#10b981',
     cabecera: 'bg-emerald-500 text-white',
@@ -248,17 +248,6 @@ export const UNIDADES_ESPERA = [
   { valor: 'dias', etiqueta: 'días' },
 ]
 
-export const AUDIENCIAS = [
-  { valor: 'nuevos', etiqueta: 'Solo contactos nuevos', ayuda: 'Personas con las que nunca habías hablado.' },
-  { valor: 'todos', etiqueta: 'Todos los contactos', ayuda: 'También personas que ya te habían escrito.' },
-]
-
-export const REPETICIONES = [
-  { valor: 'una_vez', etiqueta: 'Una sola vez por contacto' },
-  { valor: 'cada_horas', etiqueta: 'Cada cierto tiempo' },
-  { valor: 'siempre', etiqueta: 'Cada vez que cumpla la condición' },
-]
-
 export const MAX_PAUSA = 10
 
 /** Paso «Pasar a un asesor»: repartir entre asesores es tarea de Reparto de chats, aquí solo se respeta o se fija una persona. */
@@ -293,7 +282,7 @@ export const VARIABLES_BASE = [
 export function datosIniciales(tipo: TipoPaso): DatosPaso {
   switch (tipo) {
     case 'inicio':
-      return { disparador: 'primer_mensaje', palabras: [], exacta: false, audiencia: 'nuevos', repetir: 'una_vez' }
+      return {}
     case 'mensaje':
       return { texto: '', media: 'ninguno', url: '', nombre_archivo: '', pausa: 0 }
     case 'catalogo':
@@ -439,26 +428,6 @@ export function texto(datos: DatosPaso, clave: string): string {
   return typeof valor === 'string' ? valor : ''
 }
 
-export function resumenInicio(datos: DatosPaso): string {
-  const palabras = Array.isArray(datos.palabras) ? (datos.palabras as string[]) : []
-  switch (datos.disparador) {
-    case 'palabra_clave':
-      return palabras.length ? `Cuando escriban: ${palabras.join(', ')}` : 'Cuando escriban una palabra (falta elegirla)'
-    case 'cualquier_mensaje':
-      return audienciaDe(datos) === 'nuevos' ? 'Con el mensaje de un contacto nuevo' : 'Con cualquier mensaje'
-    default:
-      return audienciaDe(datos) === 'nuevos' ? 'Cuando un contacto nuevo escribe' : 'Cuando alguien escribe por primera vez'
-  }
-}
-
-/** Misma regla que el servidor: por defecto el flujo es para contactos nuevos, salvo si se activa con una palabra. */
-export function audienciaDe(datos: DatosPaso): 'nuevos' | 'todos' {
-  if (datos.audiencia === 'nuevos' || datos.audiencia === 'todos') {
-    return datos.audiencia
-  }
-  return datos.disparador === 'palabra_clave' ? 'todos' : 'nuevos'
-}
-
 /** Línea corta para la tarjeta del paso «Pasar a un asesor». */
 export function resumenAsignacion(datos: DatosPaso): string {
   if (modoAsignacion(datos) === 'elegir') {
@@ -467,17 +436,10 @@ export function resumenAsignacion(datos: DatosPaso): string {
   return 'Al asesor que asignó Reparto de chats'
 }
 
-export function repeticionDe(datos: DatosPaso): 'una_vez' | 'cada_horas' | 'siempre' {
-  if (datos.repetir === 'una_vez' || datos.repetir === 'cada_horas' || datos.repetir === 'siempre') {
-    return datos.repetir
-  }
-  return datos.disparador === 'palabra_clave' ? 'siempre' : 'una_vez'
-}
-
 export function resumenPaso(tipo: TipoPaso, datos: DatosPaso): string {
   switch (tipo) {
     case 'inicio':
-      return resumenInicio(datos)
+      return 'Lo enciende Reparto de chats'
     case 'mensaje': {
       const media = texto(datos, 'media')
       const etiqueta =

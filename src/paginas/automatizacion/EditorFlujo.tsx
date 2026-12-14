@@ -14,7 +14,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleCheck, LoaderCircle, MousePointerClick, Pause, Play, Save, Settings2, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, CircleCheck, LoaderCircle, MousePointerClick, Pause, Play, Save, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import {
@@ -34,7 +34,6 @@ import { avisoError, avisoExito, avisoInfo } from '@/lib/avisos'
 import { useModoAhorro } from '@/lib/modo-ahorro'
 import { useTema } from '@/lib/tema'
 import { cn } from '@/lib/utils'
-import { ConfiguracionFlujo } from './ConfiguracionFlujo'
 import { aAristasRF, aDefinicion, aNodosRF, estiloArista, type NodoRF } from './conversion'
 import { NodoVisual } from './NodoVisual'
 import { PanelNodo } from './PanelNodo'
@@ -52,7 +51,6 @@ import {
   datosIniciales,
   mensajesDelFlujo,
   pasoCobraMensaje,
-  resumenInicio,
   salidasDe,
 } from './tipos'
 
@@ -105,7 +103,6 @@ function Lienzo({ flujo }: { flujo: Flujo }) {
   const [activo, setActivo] = useState(flujo.activo)
   const [panel, setPanel] = useState<'paso' | 'probar'>('paso')
   const [yaProbo, setYaProbo] = useState(false)
-  const [configurando, setConfigurando] = useState(false)
   const [confirmarCaro, setConfirmarCaro] = useState(false)
   const [revision, setRevision] = useState<{ firma: string; datos: RevisionFlujo } | null>(null)
 
@@ -114,7 +111,6 @@ function Lienzo({ flujo }: { flujo: Flujo }) {
   const [guardado, setGuardado] = useState({ firma, nombre: flujo.nombre })
   const sinGuardar = firma !== guardado.firma || nombre.trim() !== guardado.nombre
 
-  const inicio = nodos.find((n) => n.data.tipo === 'inicio')
   const seleccionados = nodos.filter((n) => n.selected)
   const seleccionado = seleccionados.length === 1 ? seleccionados[0] : null
 
@@ -356,10 +352,6 @@ function Lienzo({ flujo }: { flujo: Flujo }) {
         </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setConfigurando(true)} disabled={!inicio}>
-            <Settings2 />
-            <span className="hidden sm:inline">Configurar</span>
-          </Button>
           <Button variant="outline" size="sm" onClick={() => revisar.mutate(firma)} disabled={revisar.isPending}>
             {revisar.isPending ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />}
             <span className="hidden sm:inline">Revisar</span>
@@ -517,17 +509,9 @@ function Lienzo({ flujo }: { flujo: Flujo }) {
                 alCambiar={(datos) => cambiarDatos(seleccionado.id, datos)}
                 alDuplicar={() => duplicar(seleccionado)}
                 alEliminar={() => void deleteElements({ nodes: [{ id: seleccionado.id }] })}
-                alConfigurar={() => setConfigurando(true)}
               />
             ) : (
-              <Resumen
-                revision={revisionVigente}
-                cargando={revisar.isPending}
-                total={nodos.length}
-                alElegir={enfocar}
-                datosInicio={inicio?.data.datos}
-                alConfigurar={() => setConfigurando(true)}
-              />
+              <Resumen revision={revisionVigente} cargando={revisar.isPending} total={nodos.length} alElegir={enfocar} />
             )}
           </div>
           {yaProbo ? (
@@ -537,15 +521,6 @@ function Lienzo({ flujo }: { flujo: Flujo }) {
           ) : null}
         </aside>
       </div>
-
-      {inicio ? (
-        <ConfiguracionFlujo
-          abierto={configurando}
-          alCerrar={() => setConfigurando(false)}
-          datos={inicio.data.datos}
-          alCambiar={(datos) => cambiarDatos(inicio.id, datos)}
-        />
-      ) : null}
 
       <Dialog open={confirmarCaro} onOpenChange={(abrir) => !alternar.isPending && setConfirmarCaro(abrir)}>
         <DialogContent className="sm:max-w-md">
@@ -576,32 +551,26 @@ function Resumen({
   cargando,
   total,
   alElegir,
-  datosInicio,
-  alConfigurar,
 }: {
   revision: RevisionFlujo | null
   cargando: boolean
   total: number
   alElegir: (id: string | null) => void
-  datosInicio?: DatosPaso
-  alConfigurar: () => void
 }) {
   const sinProblemas = revision && revision.errores.length === 0 && revision.avisos.length === 0
 
   return (
     <div className="h-full space-y-4 overflow-y-auto p-4">
-      {datosInicio ? (
-        <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-          <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
-            <Settings2 className="size-4" />
-            Cuándo habla el bot
-          </p>
-          <p className="text-sm text-emerald-900">{resumenInicio(datosInicio)}</p>
-          <Button size="sm" onClick={alConfigurar} className="w-full">
-            Configurar flujo
-          </Button>
-        </div>
-      ) : null}
+      <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <p className="text-sm font-semibold text-emerald-800">Quién usa este flujo</p>
+        <p className="text-sm text-emerald-900">
+          No se enciende solo. En Reparto de chats, el camino que deba usarlo tiene que terminar en «Usar respuestas automáticas».
+          Haz clic en el paso Inicio para ver qué pasa si el cliente pide una persona.
+        </p>
+        <Link to="/asesores?tab=reparto" className="text-sm font-medium text-emerald-800 underline-offset-2 hover:underline">
+          Abrir reparto de chats
+        </Link>
+      </div>
 
       <div className="space-y-1.5">
         <p className="flex items-center gap-2 font-semibold">

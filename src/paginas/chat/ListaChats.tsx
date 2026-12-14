@@ -3,7 +3,7 @@ import { Archive, ArrowLeft, Bell, BellOff, Clock3, LayoutDashboard, ListFilter,
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { archivarChat, leerChats, leerChatsIa, leerContadoresChat, type BandejaChat, type ConversacionChat, type FiltrosChat } from '@/api'
+import { archivarChat, leerChats, leerChatsIa, leerContadoresChat, leerEstadoIa, type BandejaChat, type ConversacionChat, type FiltrosChat } from '@/api'
 import { avisoError, avisoInfo } from '@/lib/avisos'
 import { useModulosPlan } from '@/lib/modulosPlan'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { esAdministrador, leerSesion } from '@/sesion'
 import { useAjustesCrm } from '../clientes/crm'
 import { fechaLista, leerFecha, nombreContacto, vistaPrevia } from './formato'
+import { CLAVE_IA } from '../agente-ia/claves'
 import { iaAtiende, nombreAsistenteChat } from './iaChat'
 import {
   AvatarWa,
@@ -40,7 +41,7 @@ const BANDEJAS: { id: BandejaChat; titulo: string }[] = [
   { id: 'pendientes', titulo: 'Por responder' },
 ]
 
-export type ModoListaChats = 'tuyo' | 'ia'
+export type ModoListaChats = 'tuyo' | number
 
 type Props = {
   modo?: ModoListaChats
@@ -55,7 +56,10 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
   const admin = esAdministrador(leerSesion()?.usuario)
   const conIaPlan = useModulosPlan()?.ia !== false
   const mostrarModoIa = admin && conIaPlan && Boolean(alCambiarModo)
-  const enModoIa = modo === 'ia'
+  const idAgente = typeof modo === 'number' ? modo : null
+  const enModoIa = idAgente !== null
+  const agentesIa = useQuery({ queryKey: CLAVE_IA, queryFn: leerEstadoIa, enabled: mostrarModoIa, staleTime: 60_000 })
+  const agenteElegido = agentesIa.data?.agentes.find((agente) => agente.id === idAgente) ?? null
   const conDashboard = useModulosPlan()?.dashboard !== false
   const [bandeja, setBandeja] = useState<BandejaChat>('activos')
   const [busqueda, setBusqueda] = useState('')
@@ -71,7 +75,7 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
       enModoIa ? leerChatsIa(busquedaDiferida, filtros) : leerChats(bandeja, busquedaDiferida, filtros),
   })
   const datosLista = enModoIa
-    ? chats.data
+    ? chats.data?.filter((chat) => Number(chat.ia_id_agente) === idAgente)
     : chats.data?.filter((chat) => !iaAtiende(chat))
   const contadores = useQuery({
     queryKey: ['chats-contadores'],
@@ -118,7 +122,7 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
             <span className="size-10 md:hidden" />
           )}
           <p className={cn('text-[var(--wa-texto)]', enArchivados ? 'text-[16px] font-medium' : 'text-[22px] font-bold tracking-[-0.01em]')}>
-            {enArchivados ? 'Archivados' : enModoIa ? 'Asistente IA' : 'Chats'}
+            {enArchivados ? 'Archivados' : enModoIa ? agenteElegido?.nombre || 'Asistente' : 'Chats'}
           </p>
           <div className="ml-auto flex items-center gap-1">
             <DropdownMenu>
@@ -246,38 +250,45 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
         ) : null}
 
         {mostrarModoIa && !enArchivados ? (
-          <div className="flex gap-1 rounded-lg bg-[var(--wa-buscar)] p-1" role="tablist" aria-label="Bandeja de chats">
+          <div className="flex gap-1 overflow-x-auto rounded-lg bg-[var(--wa-buscar)] p-1" role="tablist" aria-label="Bandeja de chats">
             <button
               type="button"
               role="tab"
               aria-selected={!enModoIa}
               onClick={() => alCambiarModo?.('tuyo')}
               className={cn(
-                'flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-[13px] font-medium transition-colors',
+                'flex shrink-0 items-center justify-center rounded-md px-3 py-2 text-[13px] font-medium transition-colors',
                 !enModoIa ? 'bg-[var(--wa-lista)] text-[var(--wa-texto)] shadow-sm' : 'text-[var(--wa-muted)] hover:text-[var(--wa-texto)]',
               )}
             >
               Tus chats
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={enModoIa}
-              onClick={() => alCambiarModo?.('ia')}
-              className={cn(
-                'flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-[13px] font-medium transition-colors',
-                enModoIa ? 'bg-fuchsia-600 text-white shadow-sm' : 'text-[var(--wa-muted)] hover:text-[var(--wa-texto)]',
-              )}
-            >
-              <Sparkles className="size-3.5" />
-              Asistente IA
-            </button>
+            {(agentesIa.data?.agentes ?? []).map((agente) => {
+              const activo = idAgente === agente.id
+              return (
+                <button
+                  key={agente.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activo}
+                  onClick={() => alCambiarModo?.(agente.id)}
+                  className={cn(
+                    'flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-medium transition-colors',
+                    activo ? 'text-white shadow-sm' : 'text-[var(--wa-muted)] hover:text-[var(--wa-texto)]',
+                  )}
+                  style={activo ? { backgroundColor: agente.color || '#c026d3' } : undefined}
+                >
+                  <span className="size-2.5 rounded-full" style={{ backgroundColor: activo ? '#fff' : agente.color || '#c026d3' }} />
+                  {agente.nombre}
+                </button>
+              )
+            })}
           </div>
         ) : null}
 
         {enModoIa ? (
-          <p className="rounded-lg border border-fuchsia-200 bg-fuchsia-50/80 px-3 py-2 text-[12px] leading-snug text-fuchsia-900">
-            Solo chats que la IA atiende ahora. Al transferir a una persona, salen de aquí.
+          <p className="rounded-lg border px-3 py-2 text-[12px] leading-snug" style={{ borderColor: agenteElegido?.color || '#c026d3', color: agenteElegido?.color || '#86198f' }}>
+            Chats que atiende {agenteElegido?.nombre || 'este asistente'} ahora. Si pasa el chat a una persona, sale de aquí.
           </p>
         ) : null}
 

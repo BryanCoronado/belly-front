@@ -43,7 +43,7 @@ import { cn } from '@/lib/utils'
 import { BurbujaMensaje, type CitaMensaje } from './BurbujaMensaje'
 import { PanelCliente } from './PanelCliente'
 import { DialogoDelegarIa, DialogoFinalizar, DialogoPlantilla } from './Dialogos'
-import { iaAtiende, InsigniaIaChat, nombreAsistenteChat } from './iaChat'
+import { colorAsistenteChat, iaAtiende, InsigniaIaChat, nombreAsistenteChat } from './iaChat'
 import { claveDia, etiquetaDia, leerFecha, nombreContacto, ventanaAbierta } from './formato'
 import { aFormatoWhatsapp } from './textoWhatsapp'
 import { Redactor, type CitaRedactor, type EnvioRedactor } from './Redactor'
@@ -449,6 +449,8 @@ export function PanelConversacion({
         error={mensajes.error?.message}
         alResponder={setCita}
         ocultarAvisoWhatsapp
+        etiquetaBot={iaActiva ? nombreAsistenteChat(chat) : undefined}
+        colorBot={iaActiva ? colorAsistenteChat(chat) : undefined}
       />
 
       {aviso}
@@ -536,6 +538,8 @@ type PropsLista = {
   error?: string
   alResponder?: (cita: CitaMensaje) => void
   ocultarAvisoWhatsapp?: boolean
+  etiquetaBot?: string
+  colorBot?: string
 }
 
 function sinBotsRepetidos(lista: MensajeChat[]): MensajeChat[] {
@@ -555,7 +559,7 @@ function sinBotsRepetidos(lista: MensajeChat[]): MensajeChat[] {
   return salida
 }
 
-function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWhatsapp = false }: PropsLista) {
+function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWhatsapp = false, etiquetaBot, colorBot }: PropsLista) {
   const contenedor = useRef<HTMLDivElement>(null)
   const pegadoAbajo = useRef(true)
   const visibles = mensajes ? sinBotsRepetidos(mensajes) : undefined
@@ -590,7 +594,7 @@ function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWha
         setLejos(!cerca)
         if (cerca) setNuevos(0)
       }}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-[6%] xl:px-[8%]"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2 sm:px-3"
       data-tour="mensajes-chat"
     >
       {cargando ? (
@@ -631,6 +635,8 @@ function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWha
                 mensaje={mensaje}
                 agrupada={!nuevoDia && indice > 0 && visibles![indice - 1].contesta === mensaje.contesta}
                 alResponder={alResponder}
+                etiquetaBot={etiquetaBot}
+                colorBot={colorBot}
               />
             </Fragment>
           )

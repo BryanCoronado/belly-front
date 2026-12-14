@@ -320,7 +320,7 @@ function Formulario({
             valor={String(datos.id_flujo ?? '')}
             alCambiar={(v) => poner({ id_flujo: v ? Number(v) : null })}
             opciones={[
-              { valor: '', etiqueta: 'Cualquier flujo activo' },
+              { valor: '', etiqueta: 'El flujo activo más antiguo' },
               ...flujos.map((f) => ({
                 valor: String(f.id),
                 etiqueta: f.activo ? f.nombre : `${f.nombre} (pausado)`,
@@ -333,7 +333,7 @@ function Formulario({
             </p>
           ) : null}
           <Nota>
-            Así no se pisan: el bot habla primero (menú, opciones, etc.) y el chat queda asignado a esa persona. Cuando el flujo llega a «Pasar a un asesor», sigue esa persona.
+            Este camino usa el flujo y no a la IA. Elige el flujo por su nombre. El chat queda asignado a la persona de arriba; cuando el flujo llega a «Pasar a un asesor», sigue esa persona.
           </Nota>
           <Link to="/automatizacion" className="inline-block text-xs font-medium text-emerald-700 underline-offset-2 hover:underline">
             Ir a Respuestas automáticas

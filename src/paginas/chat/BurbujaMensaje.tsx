@@ -34,10 +34,14 @@ export function BurbujaMensaje({
   mensaje,
   agrupada = false,
   alResponder,
+  etiquetaBot,
+  colorBot,
 }: {
   mensaje: MensajeChat
   agrupada?: boolean
   alResponder?: (cita: CitaMensaje) => void
+  etiquetaBot?: string
+  colorBot?: string
 }) {
   const entrante = mensaje.contesta === 'cliente'
   const miId = leerSesion()?.usuario.id
@@ -72,13 +76,13 @@ export function BurbujaMensaje({
   return (
     <div className={cn('group/burbuja flex items-center gap-1', agrupada ? 'mt-0.5' : 'mt-2', entrante ? 'justify-start' : 'justify-end')}>
       {puedeResponder && entrante ? <BotonResponder alClick={responder} /> : null}
-      <div className="flex max-w-[min(92%,20rem)] flex-col gap-1 sm:max-w-[65%]">
+      <div className="flex max-w-[min(96%,36rem)] flex-col gap-1 sm:max-w-[82%]">
         <div
           id={`msg-${mensaje.id}`}
           data-mensaje-id={mensaje.id}
           onDoubleClick={puedeResponder ? responder : undefined}
           className={cn(
-            'relative text-[14.2px] leading-[19px]',
+            'relative text-[16px] leading-[22px]',
             esSticker
               ? 'p-0'
               : cn(
@@ -94,8 +98,8 @@ export function BurbujaMensaje({
           )}
         >
           {mensaje.contesta === 'bot' ? (
-            <span className="mb-1 flex items-center gap-1 px-1 text-[11px] font-medium text-[var(--wa-muted)]">
-              <Bot className="size-3" /> Automático
+            <span className="mb-1 flex items-center gap-1 px-1 text-[11px] font-medium" style={{ color: colorBot || 'var(--wa-muted)' }}>
+              <Bot className="size-3" /> {etiquetaBot || 'Automático'}
             </span>
           ) : null}
           {autorAjeno ? (

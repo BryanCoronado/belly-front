@@ -1,5 +1,5 @@
 import { FileText, Lock, Sparkles, UserPlus, Users } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { leerConversacion } from '@/api'
@@ -7,12 +7,13 @@ import { useGuia } from '@/guia/useGuia'
 import { cn } from '@/lib/utils'
 import { ListaChats, type ModoListaChats } from './ListaChats'
 import { PanelConversacion } from './PanelConversacion'
-import { iaAtiende } from './iaChat'
+import { colorAsistenteChat, iaAtiende } from './iaChat'
 
 export function Chats() {
   const [parametros, setParametros] = useSearchParams()
   const seleccionado = Number(parametros.get('c')) || null
-  const modo: ModoListaChats = parametros.get('m') === 'ia' ? 'ia' : 'tuyo'
+  const marca = parametros.get('m')
+  const modo: ModoListaChats = marca && /^\d+$/.test(marca) ? Number(marca) : 'tuyo'
   useGuia('chats')
 
   const detalle = useQuery({
@@ -20,12 +21,13 @@ export function Chats() {
     queryFn: () => leerConversacion(seleccionado!),
     enabled: seleccionado !== null,
   })
-  const modoIaVisual = modo === 'ia' || iaAtiende(detalle.data)
+  const modoIaVisual = typeof modo === 'number' || iaAtiende(detalle.data)
+  const colorAgente = iaAtiende(detalle.data) ? colorAsistenteChat(detalle.data) : undefined
 
   function cambiarModo(siguiente: ModoListaChats) {
     const p = new URLSearchParams(parametros)
-    if (siguiente === 'ia') {
-      p.set('m', 'ia')
+    if (typeof siguiente === 'number') {
+      p.set('m', String(siguiente))
     } else {
       p.delete('m')
     }
@@ -45,6 +47,7 @@ export function Chats() {
         'chat-wa flex min-h-0 flex-1 overflow-hidden bg-[var(--wa-lista)]',
         modoIaVisual && 'chat-wa-modo-ia',
       )}
+      style={colorAgente ? ({ '--wa-verde': colorAgente, '--wa-verde-oscuro': colorAgente } as CSSProperties) : undefined}
     >
       <ListaChats
         modo={modo}
@@ -64,7 +67,7 @@ export function Chats() {
           modoIa={modoIaVisual}
           className="min-h-0 flex-1"
         />
-      ) : modo === 'ia' ? (
+      ) : typeof modo === 'number' ? (
         <PanelVacioIa />
       ) : (
         <PanelVacioWa />

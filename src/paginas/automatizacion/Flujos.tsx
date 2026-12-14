@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, Copy, LoaderCircle, MessagesSquare, Plus, Trash2, UsersRound, Workflow, Zap } from 'lucide-react'
+import { Bot, Check, Copy, LoaderCircle, MessagesSquare, Plus, Trash2, Workflow } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   cambiarEstadoFlujo,
@@ -90,17 +90,6 @@ function Vacio({ alCrear }: { alCrear: () => void }) {
   )
 }
 
-function etiquetaDisparador(flujo: ResumenFlujo): string {
-  switch (flujo.disparador.tipo) {
-    case 'palabra_clave':
-      return flujo.disparador.palabras.length ? `Al escribir: ${flujo.disparador.palabras.slice(0, 3).join(', ')}` : 'Por palabra clave'
-    case 'cualquier_mensaje':
-      return 'Con cualquier mensaje'
-    default:
-      return 'Al primer mensaje'
-  }
-}
-
 /** Cuántas conversaciones atendió el flujo y en qué terminaron. */
 function Estadisticas({ datos }: { datos: ResumenFlujo['estadisticas'] }) {
   const aAsesor = Math.round((datos.derivadas / datos.total) * 100)
@@ -180,14 +169,7 @@ function Tarjeta({ flujo }: { flujo: ResumenFlujo }) {
         </div>
 
         <div className="flex flex-wrap gap-1.5 text-xs">
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-700">
-            <Zap className="size-3" />
-            {etiquetaDisparador(flujo)}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 font-medium text-primary">
-            <UsersRound className="size-3" />
-            {flujo.disparador.audiencia === 'nuevos' ? 'Contactos nuevos' : 'Todos los contactos'}
-          </span>
+          <span className="rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-700">Desde Reparto de chats</span>
           <span className="rounded-full bg-zinc-100 px-2 py-1 font-medium text-zinc-600">{flujo.pasos} pasos</span>
           {ahorro ? (
             <span className={cn('rounded-full px-2 py-1 font-medium', largo ? 'bg-rose-50 text-rose-700' : 'bg-primary/10 text-primary')}>

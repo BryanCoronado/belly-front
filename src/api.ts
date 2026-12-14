@@ -377,6 +377,7 @@ export type ConversacionChat = {
   ia_activa?: boolean | number | null
   ia_id_agente?: number | null
   ia_agente_nombre?: string | null
+  ia_agente_color?: string | null
 }
 
 export type MetaIaChat = {
@@ -497,7 +498,7 @@ type DetalleConversacion = {
   cliente: { id: number | null; nombre: string | null; apellido: string | null; nombre_completo: string | null; telefono: string | null }
   app: { nombre: string | null }
   detalle: { etiqueta: { nombre: string | null; color: string | null } }
-  ia?: { ia_activa?: boolean | number; id_agente?: number | null; agente_nombre?: string | null }
+  ia?: { ia_activa?: boolean | number; id_agente?: number | null; agente_nombre?: string | null; agente_color?: string | null }
 }
 
 function normalizarChatLista<T extends ConversacionChat>(fila: T): T {
@@ -505,6 +506,7 @@ function normalizarChatLista<T extends ConversacionChat>(fila: T): T {
     ...fila,
     ia_activa: Number(fila.ia_activa) === 1,
     ia_agente_nombre: fila.ia_agente_nombre ?? null,
+    ia_agente_color: fila.ia_agente_color ?? null,
   }
 }
 
@@ -550,6 +552,7 @@ export async function leerConversacion(id: number): Promise<ConversacionChat> {
     ia_activa: ia?.ia_activa ?? false,
     ia_id_agente: ia?.id_agente ?? null,
     ia_agente_nombre: ia?.agente_nombre ?? null,
+    ia_agente_color: ia?.agente_color ?? null,
   })
 }
 
@@ -1343,7 +1346,6 @@ export type ResumenFlujo = {
   activo: boolean
   pasos: number
   mensajes?: number
-  disparador: { tipo: string; palabras: string[]; audiencia: 'nuevos' | 'todos'; repetir: 'una_vez' | 'cada_horas' | 'siempre' }
   conversaciones_activas: number
   estadisticas: { total: number; derivadas: number; terminadas: number }
   actualizado: string | null

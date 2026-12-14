@@ -17,7 +17,7 @@ export const PLANTILLAS: PlantillaFlujo[] = [
     descripcion: 'Un mensaje con botones y pasa a una persona. Gasta 1 o 2 envíos, no una charla.',
     definicion: {
       nodos: [
-        { id: 'inicio', tipo: 'inicio', x: 0, y: 120, datos: { disparador: 'primer_mensaje', palabras: [], exacta: false, audiencia: 'nuevos', repetir: 'una_vez' } },
+        { id: 'inicio', tipo: 'inicio', x: 0, y: 120, datos: {} },
         {
           id: 'menu',
           tipo: 'botones',
@@ -48,7 +48,7 @@ export const PLANTILLAS: PlantillaFlujo[] = [
     descripcion: 'Saluda y deja elegir entre ventas, soporte u otra consulta con botones.',
     definicion: {
       nodos: [
-        { id: 'inicio', tipo: 'inicio', x: 0, y: 140, datos: { disparador: 'primer_mensaje', palabras: [], exacta: false, audiencia: 'nuevos', repetir: 'una_vez' } },
+        { id: 'inicio', tipo: 'inicio', x: 0, y: 140, datos: {} },
         {
           id: 'menu',
           tipo: 'botones',
@@ -97,7 +97,7 @@ export const PLANTILLAS: PlantillaFlujo[] = [
     descripcion: 'Si escriben cuando no hay ningún turno de tus grupos, les avisa que los atenderás después.',
     definicion: {
       nodos: [
-        { id: 'inicio', tipo: 'inicio', x: 0, y: 100, datos: { disparador: 'cualquier_mensaje', palabras: [], exacta: false, audiencia: 'todos', repetir: 'cada_horas', repetir_horas: 12 } },
+        { id: 'inicio', tipo: 'inicio', x: 0, y: 100, datos: {} },
         { id: 'horario', tipo: 'horario', x: 320, y: 60, datos: {} },
         { id: 'aviso', tipo: 'fin', x: 700, y: 170, datos: { texto: 'Hola {{nombre}} 👋 Ahora estamos fuera de horario. Te responderemos apenas volvamos.' } },
         { id: 'enhorario', tipo: 'fin', x: 700, y: -40, datos: { texto: '' } },
@@ -115,7 +115,7 @@ export const PLANTILLAS: PlantillaFlujo[] = [
     descripcion: 'Pregunta con botones; si el cliente no contesta, le recuerda y luego pasa a un asesor.',
     definicion: {
       nodos: [
-        { id: 'inicio', tipo: 'inicio', x: 0, y: 140, datos: { disparador: 'primer_mensaje', palabras: [], exacta: false, audiencia: 'nuevos', repetir: 'una_vez' } },
+        { id: 'inicio', tipo: 'inicio', x: 0, y: 140, datos: {} },
         {
           id: 'saludo',
           tipo: 'botones',
