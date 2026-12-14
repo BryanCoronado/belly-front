@@ -70,6 +70,18 @@ export function Simulador({ definicion }: { definicion: DefinicionFlujo }) {
           agregar([{ de: 'aviso', icono: Headset, texto: TEXTO_ASIGNACION[mensaje.modo] ?? TEXTO_ASIGNACION.mantener }])
         } else if (mensaje.tipo === 'temperatura') {
           agregar([{ de: 'aviso', icono: Thermometer, texto: `Contacto marcado como ${NIVELES[mensaje.valor] ?? mensaje.valor}.` }])
+        } else if (mensaje.tipo === 'recordatorio') {
+          if (mensaje.mensajes.length > 0) {
+            await reproducir(mensaje.mensajes, miTurno)
+          } else {
+            const nombre = mensaje.plantilla?.template_name
+            agregar([{
+              de: 'aviso',
+              texto: nombre
+                ? `Fuera de las 24 h se enviaría la plantilla «${nombre}».`
+                : 'Ese recordatorio no tiene texto ni plantilla.',
+            }])
+          }
         } else {
           setEscribiendo(true)
           await dormir(350)

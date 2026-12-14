@@ -1474,7 +1474,7 @@ export type RegistroFlujo = {
   nombre_flujo: string
   cliente_nombre: string
   telefono: string
-  origen: 'formulario' | 'pregunta'
+  origen: 'formulario' | 'pregunta' | 'asistente'
   paso: string
   campos: CampoRegistroFlujo[]
   texto: string

@@ -63,7 +63,7 @@ export function RegistrosFlujo() {
     <div className="space-y-6">
       <CabeceraPagina
         titulo="Registros de los flujos"
-        descripcion="Cada vez que un cliente responde un dato o un formulario queda una copia. Si después cambias los campos del flujo, lo ya guardado se queda con el nombre que tenía."
+        descripcion="Queda una copia de lo que respondió el cliente en un flujo y de lo que anotó un asistente de IA. Si después cambias los campos, lo ya guardado se queda con el nombre que tenía."
         acciones={
           <Button variant="outline" onClick={() => void exportar()} disabled={exportando || total === 0}>
             {exportando ? <LoaderCircle className="animate-spin" /> : <Download />}
@@ -103,7 +103,7 @@ export function RegistrosFlujo() {
 
       {!lista.isPending && registros.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Todavía no hay respuestas guardadas. Aparecen cuando un cliente contesta un formulario o un dato pedido por un flujo.
+          Todavía no hay respuestas guardadas. Aparecen cuando un flujo pide un dato o cuando un asistente de IA anota lo que le dijo el cliente.
         </p>
       ) : null}
 
@@ -144,7 +144,7 @@ function Tarjeta({ registro }: { registro: RegistroFlujo }) {
           <p className="font-semibold">{registro.cliente_nombre || 'Cliente'}</p>
           <p className="text-sm text-muted-foreground">
             {registro.telefono ? `${registro.telefono} · ` : ''}
-            {registro.nombre_flujo || 'Flujo'} · {fecha(registro.creado)}
+            {registro.origen === 'asistente' ? 'Asistente' : 'Flujo'} {registro.nombre_flujo || ''} · {fecha(registro.creado)}
           </p>
         </div>
         {registro.id_conversacion ? (
