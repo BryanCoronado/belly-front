@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, ExternalLink, KeyRound, LoaderCircle } from 'lucide-react'
-import { conectarOpenAi, desconectarOpenAi, type ConexionIa } from '@/api'
+import { CircleCheck, ExternalLink, KeyRound, LoaderCircle, Trash2 } from 'lucide-react'
+import { conectarOpenAi, desconectarOpenAi, eliminarLlaveIa, type ConexionIa, type LlaveIa } from '@/api'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,10 +9,12 @@ import { Label } from '@/components/ui/label'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { CLAVE_IA, PATRON_LLAVE } from './claves'
 
-export function ConexionOpenAi({ conexion }: { conexion: ConexionIa }) {
+export function ConexionOpenAi({ conexion, llaves }: { conexion: ConexionIa; llaves: LlaveIa[] }) {
   const cliente = useQueryClient()
-  const [cambiando, setCambiando] = useState(false)
-  const [quitar, setQuitar] = useState(false)
+  const [agregando, setAgregando] = useState(llaves.length === 0)
+  const [quitarTodas, setQuitarTodas] = useState(false)
+  const [borrarId, setBorrarId] = useState<number | null>(null)
+  const [nombre, setNombre] = useState('')
   const [llave, setLlave] = useState('')
   const limpia = llave.replace(/\s+/g, '')
   const errorLlave = !limpia ? null : !limpia.startsWith('sk-') ? 'La llave debe empezar con «sk-».' : !PATRON_LLAVE.test(limpia) ? 'La llave parece incompleta. Cópiala de nuevo completa.' : null
@@ -23,21 +25,33 @@ export function ConexionOpenAi({ conexion }: { conexion: ConexionIa }) {
   }
 
   const conectar = useMutation({
-    mutationFn: () => conectarOpenAi(limpia),
+    mutationFn: () => conectarOpenAi(limpia, nombre.trim() || undefined),
     onSuccess: () => {
-      avisoExito('Cuenta de OpenAI conectada', 'Tus asistentes ya pueden responder.')
+      avisoExito('Llave guardada', 'Ya puedes asignarla a un asistente.')
       setLlave('')
-      setCambiando(false)
+      setNombre('')
+      setAgregando(false)
       refrescar()
     },
     onError: (error) => avisoError(error, 'No se pudo conectar'),
   })
 
+  const quitar = useMutation({
+    mutationFn: (id: number) => eliminarLlaveIa(id),
+    onSuccess: () => {
+      avisoExito('Llave eliminada')
+      setBorrarId(null)
+      refrescar()
+    },
+    onError: (error) => avisoError(error, 'No se pudo eliminar la llave'),
+  })
+
   const desconectar = useMutation({
     mutationFn: desconectarOpenAi,
     onSuccess: () => {
-      avisoExito('Cuenta desconectada', 'Los asistentes dejarán de responder y los chats irán a tu equipo.')
-      setQuitar(false)
+      avisoExito('Todas las llaves se quitaron')
+      setQuitarTodas(false)
+      setAgregando(true)
       refrescar()
     },
     onError: (error) => avisoError(error, 'No se pudo desconectar'),
@@ -48,8 +62,6 @@ export function ConexionOpenAi({ conexion }: { conexion: ConexionIa }) {
     if (limpia && !errorLlave) conectar.mutate()
   }
 
-  const verificada = conexion.verificada_at ? new Date(conexion.verificada_at.replace(' ', 'T')).toLocaleDateString() : null
-
   return (
     <section className="superficie p-4 md:p-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
@@ -57,32 +69,45 @@ export function ConexionOpenAi({ conexion }: { conexion: ConexionIa }) {
           <KeyRound className="size-5" />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="font-semibold">Cuenta de OpenAI</h2>
-          {conexion.conectada ? (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-emerald-700">
-              <CircleCheck className="size-4" />
-              Conectada · llave <span className="font-mono">{conexion.pista}</span>
-              {verificada ? <span className="text-muted-foreground">· {verificada}</span> : null}
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Pega una llave de tu cuenta de OpenAI. El consumo lo cobra OpenAI a ti, no Belly.
-            </p>
-          )}
+          <h2 className="font-semibold">Llaves de OpenAI</h2>
+          <p className="text-sm text-muted-foreground">
+            Puedes guardar varias. Cada asistente usa la misma o una distinta. El consumo lo cobra OpenAI, no Belly.
+          </p>
         </div>
-        {conexion.conectada && !cambiando ? (
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setCambiando(true)}>
-              Cambiar llave
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          {!agregando ? (
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setAgregando(true)}>
+              Agregar llave
             </Button>
-            <Button variant="outline" className="w-full text-rose-600 hover:text-rose-700 sm:w-auto" onClick={() => setQuitar(true)}>
-              Desconectar
+          ) : null}
+          {conexion.conectada ? (
+            <Button variant="outline" className="w-full text-rose-600 hover:text-rose-700 sm:w-auto" onClick={() => setQuitarTodas(true)}>
+              Quitar todas
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
-      {!conexion.conectada || cambiando ? (
+      {llaves.length ? (
+        <ul className="mt-4 grid gap-2">
+          {llaves.map((item) => (
+            <li key={item.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
+              <CircleCheck className="size-4 shrink-0 text-emerald-600" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{item.nombre}</span>
+                <span className="font-mono text-xs text-muted-foreground">{item.pista}</span>
+              </span>
+              <Button type="button" variant="ghost" size="icon" className="text-rose-600" aria-label={`Eliminar ${item.nombre}`} onClick={() => setBorrarId(item.id)}>
+                <Trash2 className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">Todavía no hay ninguna llave.</p>
+      )}
+
+      {agregando ? (
         <form onSubmit={enviar} className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2 lg:gap-8">
           <ol className="space-y-1.5 text-sm text-muted-foreground">
             <li>
@@ -91,49 +116,57 @@ export function ConexionOpenAi({ conexion }: { conexion: ConexionIa }) {
                 platform.openai.com/api-keys <ExternalLink className="size-3" />
               </a>
             </li>
-            <li>2. Crea una llave («Create new secret key») y cópiala. Empieza con sk-.</li>
-            <li>3. Revisa que tengas saldo en Billing.</li>
-            <li>4. Pégala aquí y pulsa Conectar.</li>
+            <li>2. Crea una llave y cópiala. Empieza con sk-.</li>
+            <li>3. Ponle un nombre (por ejemplo «Ventas» o «Soporte») y pégala aquí.</li>
           </ol>
           <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor="nombre-llave">Nombre de la llave</Label>
+            <Input id="nombre-llave" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Principal" maxLength={40} />
             <Label htmlFor="llave-openai">Llave de OpenAI</Label>
-            <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
-              <Input
-                id="llave-openai"
-                type="password"
-                autoComplete="off"
-                value={llave}
-                onChange={(e) => setLlave(e.target.value)}
-                placeholder="sk-…"
-                className="h-10 min-w-0 font-mono"
-                aria-invalid={errorLlave ? true : undefined}
-                maxLength={400}
-                spellCheck={false}
-                required
-              />
-              <Button type="submit" className="h-10 w-full shrink-0 sm:w-auto" disabled={conectar.isPending || !limpia || errorLlave !== null}>
-                {conectar.isPending ? <LoaderCircle className="animate-spin" /> : null}
-                {conectar.isPending ? 'Comprobando…' : 'Conectar'}
-              </Button>
-            </div>
+            <Input
+              id="llave-openai"
+              type="password"
+              autoComplete="off"
+              value={llave}
+              onChange={(e) => setLlave(e.target.value)}
+              placeholder="sk-…"
+              className="h-10 font-mono"
+              maxLength={400}
+              spellCheck={false}
+              required
+            />
             {errorLlave ? <p className="text-xs text-rose-600">{errorLlave}</p> : null}
-            <p className="text-xs text-muted-foreground">La guardamos cifrada y nadie puede volver a verla, ni siquiera tú: solo se muestran sus últimos 4 caracteres.</p>
-            {cambiando ? (
-              <button type="button" className="justify-self-start text-xs font-medium text-muted-foreground hover:underline" onClick={() => setCambiando(false)}>
-                Cancelar
-              </button>
-            ) : null}
+            <div className="flex gap-2">
+              <Button type="submit" disabled={conectar.isPending || !limpia || errorLlave !== null}>
+                {conectar.isPending ? <LoaderCircle className="animate-spin" /> : null}
+                Guardar llave
+              </Button>
+              {llaves.length ? (
+                <Button type="button" variant="ghost" onClick={() => setAgregando(false)}>
+                  Cancelar
+                </Button>
+              ) : null}
+            </div>
           </div>
         </form>
       ) : null}
 
       <ConfirmarAccion
-        abierto={quitar}
-        titulo="¿Desconectar OpenAI?"
-        texto="Los asistentes dejarán de responder. Los chats nuevos seguirán por la salida «Cuando pase a una persona» del reparto."
-        etiqueta="Desconectar"
+        abierto={borrarId !== null}
+        titulo="¿Eliminar esta llave?"
+        texto="Los asistentes que la usaban pasarán a la primera llave que quede. Si no queda ninguna, dejan de responder."
+        etiqueta="Eliminar llave"
+        cargando={quitar.isPending}
+        alCerrar={() => setBorrarId(null)}
+        alConfirmar={() => borrarId !== null && quitar.mutate(borrarId)}
+      />
+      <ConfirmarAccion
+        abierto={quitarTodas}
+        titulo="¿Quitar todas las llaves?"
+        texto="Ningún asistente podrá responder hasta que conectes otra."
+        etiqueta="Quitar todas"
         cargando={desconectar.isPending}
-        alCerrar={() => setQuitar(false)}
+        alCerrar={() => setQuitarTodas(false)}
         alConfirmar={() => desconectar.mutate()}
       />
     </section>

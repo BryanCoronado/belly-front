@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, LoaderCircle, Save, Trash2 } from 'lucide-react'
-import { eliminarAgenteIa, guardarAgenteIa, type DatosAgenteIa, type DetalleAgenteIa, type PlantillaIa, type TonoAgente } from '@/api'
+import { COLORES_AGENTE, eliminarAgenteIa, guardarAgenteIa, type DatosAgenteIa, type DetalleAgenteIa, type LlaveIa, type PlantillaIa, type TonoAgente } from '@/api'
 import { Campo } from '@/components/Campo'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,8 @@ const EJEMPLO_INSTRUCCIONES = `Ejemplo:
 function datosDe(agente: DetalleAgenteIa): DatosAgenteIa {
   return {
     nombre: agente.nombre,
+    color: agente.color || '#c026d3',
+    id_llave: agente.id_llave ?? null,
     activo: agente.activo,
     modelo: agente.modelo,
     instrucciones: agente.instrucciones,
@@ -41,6 +43,7 @@ type FormularioAgenteProps = {
   agente: DetalleAgenteIa
   modelos: string[]
   plantillas: Record<string, PlantillaIa>
+  llaves: LlaveIa[]
   otrosNombres: string[]
   seccion: SeccionAgente
   alEliminar: () => void
@@ -48,7 +51,7 @@ type FormularioAgenteProps = {
 }
 
 /** Las secciones comparten un solo formulario: los cambios no se pierden al cambiar de pestaña. */
-export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, seccion, alEliminar, alVerBase }: FormularioAgenteProps) {
+export function FormularioAgente({ agente, modelos, plantillas, llaves, otrosNombres, seccion, alEliminar, alVerBase }: FormularioAgenteProps) {
   const cliente = useQueryClient()
   const [datos, setDatos] = useState<DatosAgenteIa>(() => datosDe(agente))
   const [guardados, setGuardados] = useState(() => JSON.stringify(datosDe(agente)))
@@ -125,6 +128,39 @@ export function FormularioAgente({ agente, modelos, plantillas, otrosNombres, se
               <Interruptor etiqueta="Encendido" valor={datos.activo} alCambiar={(activo) => poner({ activo })} />
             </div>
           </div>
+
+          <div className="space-y-2">
+            <Label>Color</Label>
+            <div className="flex flex-wrap gap-2">
+              {COLORES_AGENTE.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={`Color ${color}`}
+                  onClick={() => poner({ color })}
+                  className={cn('size-8 rounded-full ring-offset-2', datos.color === color && 'ring-2 ring-foreground')}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <label className="grid gap-1.5 text-sm">
+            <span className="font-medium">Llave de OpenAI</span>
+            <select
+              className="h-10 rounded-lg border bg-transparent px-3"
+              value={datos.id_llave ?? ''}
+              onChange={(e) => poner({ id_llave: e.target.value ? Number(e.target.value) : null })}
+            >
+              <option value="">La primera llave guardada</option>
+              {llaves.map((llave) => (
+                <option key={llave.id} value={llave.id}>
+                  {llave.nombre} · {llave.pista}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-muted-foreground">Puede usar la misma que otro asistente u otra cuenta.</span>
+          </label>
 
           <div className="grid gap-2">
             <Label>Forma de hablar</Label>

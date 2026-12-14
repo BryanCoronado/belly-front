@@ -466,6 +466,19 @@ const RUTAS_BANDEJA: Record<BandejaChat, string> = {
   finalizados: '/v1/conversacion/finalizadas',
 }
 
+/** Chats que el asistente IA está atendiendo ahora (solo administrador). */
+export async function leerChatsIa(busqueda: string, filtros: FiltrosChat = {}): Promise<ConversacionChat[]> {
+  const parametros = new URLSearchParams({ page: '1' })
+  if (busqueda.trim() !== '') {
+    parametros.set('search', busqueda.trim())
+  }
+  if (filtros.id_etapa) parametros.set('id_etapa', String(filtros.id_etapa))
+  if (filtros.id_tipo !== undefined && filtros.id_tipo !== null) parametros.set('id_tipo', String(filtros.id_tipo))
+  if (filtros.id_etiqueta_cliente) parametros.set('id_etiqueta_cliente', String(filtros.id_etiqueta_cliente))
+  const datos = await solicitar(`/v1/conversacion/bandeja-ia?${parametros}`, { method: 'GET', conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as ConversacionChat[]).map(normalizarChatLista) : []
+}
+
 export async function leerChats(bandeja: BandejaChat, busqueda: string, filtros: FiltrosChat = {}): Promise<ConversacionChat[]> {
   const parametros = new URLSearchParams({ page: '1' })
   if (busqueda.trim() !== '') {
@@ -1655,9 +1668,15 @@ export type TonoAgente = 'amable' | 'formal' | 'directo' | 'divertido'
 
 export type ConexionIa = { conectada: boolean; pista: string | null; verificada_at: string | null }
 
+export type LlaveIa = { id: number; nombre: string; pista: string; verificada_at: string | null }
+
+export const COLORES_AGENTE = ['#c026d3', '#00a884', '#2563eb', '#ea580c', '#0d9488', '#7c3aed', '#e11d48', '#ca8a04'] as const
+
 export type AgenteIa = {
   id: number
   nombre: string
+  color: string
+  id_llave: number | null
   activo: boolean
   modelo: string
   instrucciones: string
@@ -1704,6 +1723,7 @@ export type DatosAgenteIa = Omit<AgenteIa, 'id'>
 
 export type EstadoIa = {
   conexion: ConexionIa
+  llaves: LlaveIa[]
   reparto_en_plan: boolean
   agentes: ResumenAgenteIa[]
   modelos: string[]
@@ -1766,9 +1786,13 @@ export async function leerEstadoIa(): Promise<EstadoIa> {
   return respuesta.data as EstadoIa
 }
 
-export async function conectarOpenAi(apiKey: string): Promise<ConexionIa> {
-  const respuesta = await solicitar(`${RUTA_IA}/conexion`, { method: 'PUT', cuerpo: { api_key: apiKey }, conToken: true })
-  return respuesta.data as ConexionIa
+export async function conectarOpenAi(apiKey: string, nombre?: string): Promise<ConexionIa & { llaves?: LlaveIa[] }> {
+  const respuesta = await solicitar(`${RUTA_IA}/conexion`, { method: 'PUT', cuerpo: { api_key: apiKey, nombre }, conToken: true })
+  return respuesta.data as ConexionIa & { llaves?: LlaveIa[] }
+}
+
+export async function eliminarLlaveIa(id: number): Promise<void> {
+  await solicitar(`${RUTA_IA}/llaves/${id}`, { method: 'DELETE', conToken: true })
 }
 
 export async function desconectarOpenAi(): Promise<void> {

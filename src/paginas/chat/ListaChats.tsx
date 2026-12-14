@@ -3,7 +3,7 @@ import { Archive, ArrowLeft, Bell, BellOff, Clock3, LayoutDashboard, ListFilter,
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { archivarChat, leerChats, leerContadoresChat, type BandejaChat, type ConversacionChat, type FiltrosChat } from '@/api'
+import { archivarChat, leerChats, leerChatsIa, leerContadoresChat, type BandejaChat, type ConversacionChat, type FiltrosChat } from '@/api'
 import { avisoError, avisoInfo } from '@/lib/avisos'
 import { useModulosPlan } from '@/lib/modulosPlan'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { esAdministrador, leerSesion } from '@/sesion'
 import { useAjustesCrm } from '../clientes/crm'
 import { fechaLista, leerFecha, nombreContacto, vistaPrevia } from './formato'
 import { iaAtiende, nombreAsistenteChat } from './iaChat'
@@ -39,14 +40,22 @@ const BANDEJAS: { id: BandejaChat; titulo: string }[] = [
   { id: 'pendientes', titulo: 'Por responder' },
 ]
 
+export type ModoListaChats = 'tuyo' | 'ia'
+
 type Props = {
+  modo?: ModoListaChats
+  alCambiarModo?: (modo: ModoListaChats) => void
   seleccionado: number | null
   alSeleccionar: (chat: ConversacionChat) => void
   className?: string
 }
 
-export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
+export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSeleccionar, className }: Props) {
   const navegar = useNavigate()
+  const admin = esAdministrador(leerSesion()?.usuario)
+  const conIaPlan = useModulosPlan()?.ia !== false
+  const mostrarModoIa = admin && conIaPlan && Boolean(alCambiarModo)
+  const enModoIa = modo === 'ia'
   const conDashboard = useModulosPlan()?.dashboard !== false
   const [bandeja, setBandeja] = useState<BandejaChat>('activos')
   const [busqueda, setBusqueda] = useState('')
@@ -57,9 +66,13 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
   const hayFiltros = Boolean(filtros.id_etapa || filtros.id_etiqueta_cliente || (filtros.id_tipo ?? null) !== null)
 
   const chats = useQuery({
-    queryKey: ['chats', bandeja, busquedaDiferida, filtros],
-    queryFn: () => leerChats(bandeja, busquedaDiferida, filtros),
+    queryKey: enModoIa ? ['chats-ia', busquedaDiferida, filtros] : ['chats', bandeja, busquedaDiferida, filtros],
+    queryFn: () =>
+      enModoIa ? leerChatsIa(busquedaDiferida, filtros) : leerChats(bandeja, busquedaDiferida, filtros),
   })
+  const datosLista = enModoIa
+    ? chats.data
+    : chats.data?.filter((chat) => !iaAtiende(chat))
   const contadores = useQuery({
     queryKey: ['chats-contadores'],
     queryFn: leerContadoresChat,
@@ -105,7 +118,7 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
             <span className="size-10 md:hidden" />
           )}
           <p className={cn('text-[var(--wa-texto)]', enArchivados ? 'text-[16px] font-medium' : 'text-[22px] font-bold tracking-[-0.01em]')}>
-            {enArchivados ? 'Archivados' : 'Chats'}
+            {enArchivados ? 'Archivados' : enModoIa ? 'Asistente IA' : 'Chats'}
           </p>
           <div className="ml-auto flex items-center gap-1">
             <DropdownMenu>
@@ -232,7 +245,43 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
           </div>
         ) : null}
 
-        {enArchivados ? null : (
+        {mostrarModoIa && !enArchivados ? (
+          <div className="flex gap-1 rounded-lg bg-[var(--wa-buscar)] p-1" role="tablist" aria-label="Bandeja de chats">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!enModoIa}
+              onClick={() => alCambiarModo?.('tuyo')}
+              className={cn(
+                'flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-[13px] font-medium transition-colors',
+                !enModoIa ? 'bg-[var(--wa-lista)] text-[var(--wa-texto)] shadow-sm' : 'text-[var(--wa-muted)] hover:text-[var(--wa-texto)]',
+              )}
+            >
+              Tus chats
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={enModoIa}
+              onClick={() => alCambiarModo?.('ia')}
+              className={cn(
+                'flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-[13px] font-medium transition-colors',
+                enModoIa ? 'bg-fuchsia-600 text-white shadow-sm' : 'text-[var(--wa-muted)] hover:text-[var(--wa-texto)]',
+              )}
+            >
+              <Sparkles className="size-3.5" />
+              Asistente IA
+            </button>
+          </div>
+        ) : null}
+
+        {enModoIa ? (
+          <p className="rounded-lg border border-fuchsia-200 bg-fuchsia-50/80 px-3 py-2 text-[12px] leading-snug text-fuchsia-900">
+            Solo chats que la IA atiende ahora. Al transferir a una persona, salen de aquí.
+          </p>
+        ) : null}
+
+        {enArchivados || enModoIa ? null : (
           <div className="flex items-center gap-2 overflow-x-auto" data-tour="bandejas-chat">
             {BANDEJAS.map((opcion) => (
               <button
@@ -286,14 +335,18 @@ export function ListaChats({ seleccionado, alSeleccionar, className }: Props) {
           <CargandoLista />
         ) : chats.isError ? (
           <p className="p-6 text-center text-sm text-destructive">{chats.error.message}</p>
-        ) : chats.data?.length ? (
+        ) : datosLista?.length ? (
           <ul>
-            {chats.data.map((chat) => (
+            {datosLista.map((chat) => (
               <ItemChat key={chat.id} chat={chat} activo={chat.id === seleccionado} alElegir={() => alSeleccionar(chat)} />
             ))}
           </ul>
         ) : (
-          <ListaVacia filtrando={busquedaDiferida.trim() !== '' || hayFiltros} bandeja={bandeja} />
+          <ListaVacia
+            filtrando={busquedaDiferida.trim() !== '' || hayFiltros}
+            bandeja={bandeja}
+            modoIa={enModoIa}
+          />
         )}
       </div>
     </aside>
@@ -520,11 +573,11 @@ const VACIO: Record<BandejaChat, string> = {
   finalizados: 'Sin chats cerrados',
 }
 
-function ListaVacia({ filtrando, bandeja }: { filtrando: boolean; bandeja: BandejaChat }) {
+function ListaVacia({ filtrando, bandeja, modoIa }: { filtrando: boolean; bandeja: BandejaChat; modoIa?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-14 text-center text-sm text-[var(--wa-muted)]">
-      <MessagesSquare className="size-5" />
-      {filtrando ? 'Sin resultados' : VACIO[bandeja]}
+      {modoIa ? <Sparkles className="size-5 text-fuchsia-600" /> : <MessagesSquare className="size-5" />}
+      {filtrando ? 'Sin resultados' : modoIa ? 'Ningún chat lo atiende la IA ahora' : VACIO[bandeja]}
     </div>
   )
 }

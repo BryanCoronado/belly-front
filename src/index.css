@@ -320,6 +320,32 @@ html[data-ahorro='1'] .trazo-marca { background: #f59e0b; }
   color: var(--wa-texto);
 }
 
+/* Bandeja / conversación que atiende el asistente IA (admin) */
+.chat-wa-modo-ia {
+  --wa-verde: #c026d3;
+  --wa-verde-oscuro: #a21caf;
+  --wa-verde-claro: #fae8ff;
+  --wa-lista: #fdf4ff;
+  --wa-panel: #fdf4ff;
+  --wa-cabecera: #fae8ff;
+  --wa-hover: #f5d0fe;
+  --wa-seleccion: #f0abfc;
+  --wa-buscar: #f5d0fe;
+  --wa-chip-activo: #f0abfc;
+  --wa-burbuja-out: #f5d0fe;
+}
+
+.dark .chat-wa-modo-ia {
+  --wa-lista: #1a0f1f;
+  --wa-panel: #1a0f1f;
+  --wa-cabecera: #2a1530;
+  --wa-hover: #3b1f45;
+  --wa-seleccion: #4a2555;
+  --wa-buscar: #2a1530;
+  --wa-verde-claro: #4a2555;
+  --wa-burbuja-out: #4a2555;
+}
+
 .chat-wa-fondo {
   /* Mismo PNG, sobre el beige de WhatsApp (#efeae2), tamaño nativo */
   background-color: #efeae2;

@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, BookOpen, Bot, CircleCheck, Database, LoaderCircle, MessagesSquare, Package, Plus, Settings2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, BookOpen, Bot, CircleCheck, Database, LoaderCircle, MessagesSquare, Package, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { guardarAgenteIa, leerAgenteIa, leerEstadoIa, type CampoIa, type EstadoIa, type ResumenAgenteIa } from '@/api'
+import { guardarAgenteIa, eliminarAgenteIa, leerAgenteIa, leerEstadoIa, type CampoIa, type EstadoIa, type ResumenAgenteIa } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Campo } from '@/components/Campo'
+import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -46,10 +47,23 @@ function camposDe(agentes: ResumenAgenteIa[]): CampoIa[] {
 }
 
 export function AgenteIa() {
+  const cliente = useQueryClient()
   const estado = useQuery({ queryKey: CLAVE_IA, queryFn: leerEstadoIa })
   const [elegido, setElegido] = useState<number | null>(null)
   const [creando, setCreando] = useState(false)
   const [vista, setVista] = useState<'asistentes' | 'base'>('asistentes')
+  const [borrar, setBorrar] = useState<ResumenAgenteIa | null>(null)
+
+  const eliminar = useMutation({
+    mutationFn: (id: number) => eliminarAgenteIa(id),
+    onSuccess: () => {
+      avisoExito('Asistente eliminado')
+      setBorrar(null)
+      setElegido(null)
+      void cliente.invalidateQueries({ queryKey: CLAVE_IA })
+    },
+    onError: (error) => avisoError(error, 'No se pudo eliminar'),
+  })
 
   const agentes = estado.data?.agentes ?? []
   const idActual = elegido !== null && agentes.some((a) => a.id === elegido) ? elegido : (agentes[0]?.id ?? null)
@@ -67,7 +81,7 @@ export function AgenteIa() {
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : (
         <>
-          <ConexionOpenAi conexion={estado.data.conexion} />
+          <ConexionOpenAi conexion={estado.data.conexion} llaves={estado.data.llaves ?? []} />
 
           {hayBase ? (
             <div className="flex w-fit gap-1 rounded-lg bg-muted p-1">
@@ -106,6 +120,7 @@ export function AgenteIa() {
                     activa={agente.id === idActual}
                     conectada={estado.data.conexion.conectada}
                     alElegir={() => setElegido(agente.id)}
+                    alEliminar={() => setBorrar(agente)}
                   />
                 ))}
                 <Button
@@ -166,38 +181,70 @@ export function AgenteIa() {
           ) : null}
         </DialogContent>
       </Dialog>
+      <ConfirmarAccion
+        abierto={borrar !== null}
+        titulo={borrar ? `¿Eliminar «${borrar.nombre}»?` : '¿Eliminar este asistente?'}
+        texto="Se borra el asistente y deja de recibir chats. Los chats que ya atendía quedan para que una persona los tome."
+        etiqueta="Eliminar"
+        cargando={eliminar.isPending}
+        alCerrar={() => setBorrar(null)}
+        alConfirmar={() => borrar && eliminar.mutate(borrar.id)}
+      />
     </div>
   )
 }
 
-function TarjetaAgente({ agente, activa, conectada, alElegir }: { agente: ResumenAgenteIa; activa: boolean; conectada: boolean; alElegir: () => void }) {
+function TarjetaAgente({
+  agente,
+  activa,
+  conectada,
+  alElegir,
+  alEliminar,
+}: {
+  agente: ResumenAgenteIa
+  activa: boolean
+  conectada: boolean
+  alElegir: () => void
+  alEliminar: () => void
+}) {
   const listo = agente.activo && conectada
+  const color = agente.color || '#c026d3'
   return (
-    <button
-      type="button"
-      onClick={alElegir}
+    <div
       className={cn(
-        'flex min-w-60 items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors',
-        activa ? 'border-primary/40 ring-1 ring-primary/20' : 'hover:bg-primary/6',
+        'flex min-w-60 items-center gap-1 rounded-lg border bg-card pr-1 transition-colors',
+        activa ? 'ring-1' : 'hover:bg-primary/6',
       )}
+      style={activa ? { borderColor: color, boxShadow: `0 0 0 1px ${color}` } : undefined}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <Bot className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate font-medium">{agente.nombre}</span>
-          <Badge variant={listo ? 'default' : 'secondary'}>{listo ? 'Listo' : agente.activo ? 'Sin conexión' : 'Apagado'}</Badge>
+      <button type="button" onClick={alElegir} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-white" style={{ backgroundColor: color }}>
+          <Bot className="size-4" />
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          {agente.en_reparto === 'conectado' || agente.en_reparto === 'todos' ? (
-            `${agente.atendidos_hoy} ${agente.atendidos_hoy === 1 ? 'chat' : 'chats'} hoy · ${MODO_CATALOGO(agente)}`
-          ) : (
-            <span className="text-amber-700">No recibe chats</span>
-          )}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-medium">{agente.nombre}</span>
+            <Badge variant={listo ? 'default' : 'secondary'}>{listo ? 'Listo' : agente.activo ? 'Sin conexión' : 'Apagado'}</Badge>
+          </span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            {agente.en_reparto === 'conectado' || agente.en_reparto === 'todos' ? (
+              `${agente.atendidos_hoy} ${agente.atendidos_hoy === 1 ? 'chat' : 'chats'} hoy · ${MODO_CATALOGO(agente)}`
+            ) : (
+              <span className="text-amber-700">No recibe chats</span>
+            )}
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+      <button
+        type="button"
+        className="flex size-9 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50"
+        aria-label={`Eliminar ${agente.nombre}`}
+        title="Eliminar asistente"
+        onClick={alEliminar}
+      >
+        <Trash2 className="size-4" />
+      </button>
+    </div>
   )
 }
 
@@ -242,6 +289,7 @@ function DetalleAgente({ id, estado, alEliminar, alVerBase }: { id: number; esta
             agente={detalle.data}
             modelos={estado.modelos}
             plantillas={estado.plantillas}
+            llaves={estado.llaves ?? []}
             otrosNombres={estado.agentes.filter((a) => a.id !== id).map((a) => a.nombre)}
             seccion={esSeccionFormulario(pestana) ? pestana : 'general'}
             alEliminar={alEliminar}

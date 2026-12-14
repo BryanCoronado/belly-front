@@ -1,32 +1,91 @@
-import { FileText, Lock, UserPlus, Users } from 'lucide-react'
+import { FileText, Lock, Sparkles, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { leerConversacion } from '@/api'
 import { useGuia } from '@/guia/useGuia'
 import { cn } from '@/lib/utils'
-import { ListaChats } from './ListaChats'
+import { ListaChats, type ModoListaChats } from './ListaChats'
 import { PanelConversacion } from './PanelConversacion'
+import { iaAtiende } from './iaChat'
 
 export function Chats() {
   const [parametros, setParametros] = useSearchParams()
   const seleccionado = Number(parametros.get('c')) || null
+  const modo: ModoListaChats = parametros.get('m') === 'ia' ? 'ia' : 'tuyo'
   useGuia('chats')
 
+  const detalle = useQuery({
+    queryKey: ['conversacion', seleccionado],
+    queryFn: () => leerConversacion(seleccionado!),
+    enabled: seleccionado !== null,
+  })
+  const modoIaVisual = modo === 'ia' || iaAtiende(detalle.data)
+
+  function cambiarModo(siguiente: ModoListaChats) {
+    const p = new URLSearchParams(parametros)
+    if (siguiente === 'ia') {
+      p.set('m', 'ia')
+    } else {
+      p.delete('m')
+    }
+    p.delete('c')
+    setParametros(p)
+  }
+
+  function elegirChat(id: number) {
+    const p = new URLSearchParams(parametros)
+    p.set('c', String(id))
+    setParametros(p)
+  }
+
   return (
-    <div className="chat-wa flex min-h-0 flex-1 overflow-hidden bg-[var(--wa-lista)]">
+    <div
+      className={cn(
+        'chat-wa flex min-h-0 flex-1 overflow-hidden bg-[var(--wa-lista)]',
+        modoIaVisual && 'chat-wa-modo-ia',
+      )}
+    >
       <ListaChats
+        modo={modo}
+        alCambiarModo={cambiarModo}
         seleccionado={seleccionado}
-        alSeleccionar={(chat) => setParametros({ c: String(chat.id) })}
+        alSeleccionar={(chat) => elegirChat(chat.id)}
         className={cn('flex w-full min-h-0 md:w-[40%] md:min-w-[340px] md:shrink-0 xl:w-[30%]', seleccionado && 'hidden md:flex')}
       />
       {seleccionado ? (
         <PanelConversacion
           idConversacion={seleccionado}
-          alVolver={() => setParametros({})}
+          alVolver={() => {
+            const p = new URLSearchParams(parametros)
+            p.delete('c')
+            setParametros(p)
+          }}
+          modoIa={modoIaVisual}
           className="min-h-0 flex-1"
         />
+      ) : modo === 'ia' ? (
+        <PanelVacioIa />
       ) : (
         <PanelVacioWa />
       )}
+    </div>
+  )
+}
+
+function PanelVacioIa() {
+  return (
+    <div className="relative hidden min-h-0 flex-1 flex-col items-center justify-center bg-[var(--wa-panel)] px-8 text-center md:flex">
+      <div className="flex max-w-md flex-col items-center gap-4">
+        <span className="flex size-16 items-center justify-center rounded-full bg-fuchsia-600/15 text-fuchsia-700">
+          <Sparkles className="size-8" />
+        </span>
+        <h1 className="text-xl font-medium text-[var(--wa-texto)]">Modo asistente IA</h1>
+        <p className="text-sm leading-relaxed text-[var(--wa-muted)]">
+          Aquí solo aparecen chats que la IA está atendiendo ahora. Cuando pasa el chat a una persona, desaparece de esta
+          lista y vuelve a «Tus chats».
+        </p>
+      </div>
     </div>
   )
 }

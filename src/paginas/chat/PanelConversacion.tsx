@@ -60,11 +60,21 @@ type Props = {
   className?: string
   /** Quien supervisa mira sin marcar como leído: el asesor debe seguir viendo sus pendientes. */
   supervision?: boolean
+  /** Vista morada: bandeja del asistente IA (solo supervisión / tomar chat). */
+  modoIa?: boolean
   acciones?: ReactNode
   aviso?: ReactNode
 }
 
-export function PanelConversacion({ idConversacion, alVolver, className, supervision = false, acciones, aviso }: Props) {
+export function PanelConversacion({
+  idConversacion,
+  alVolver,
+  className,
+  supervision = false,
+  modoIa = false,
+  acciones,
+  aviso,
+}: Props) {
   const consultas = useQueryClient()
   const claveMensajes = ['mensajes', idConversacion]
   const [dialogo, setDialogo] = useState<'plantilla' | 'finalizar' | 'delegar_ia' | null>(null)
@@ -89,6 +99,7 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
 
   const refrescarListas = () => {
     consultas.invalidateQueries({ queryKey: ['chats'] })
+    consultas.invalidateQueries({ queryKey: ['chats-ia'] })
     consultas.invalidateQueries({ queryKey: ['chats-contadores'] })
     consultas.invalidateQueries({ queryKey: ['supervision'] })
   }
@@ -164,6 +175,9 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
       refrescarListas()
       await consultas.invalidateQueries({ queryKey: ['conversacion', idConversacion] })
       await consultas.invalidateQueries({ queryKey: claveMensajes })
+      if (modoIa) {
+        alVolver()
+      }
     },
     onError: (error) => avisoError(error, 'No se pudo tomar el chat'),
   })
@@ -294,7 +308,7 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
                     <UserRound className="size-4 text-[var(--wa-icono)]" />
                     <span className="hidden min-[480px]:inline">Tomar chat</span>
                   </button>
-                ) : (
+                ) : !modoIa ? (
                   <button
                     type="button"
                     onClick={() => setDialogo('delegar_ia')}
@@ -304,7 +318,7 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
                     <Sparkles className="size-4" />
                     <span className="hidden min-[480px]:inline">Pasar a la IA</span>
                   </button>
-                )
+                ) : null
               ) : null}
               {!finalizada && !supervision ? (
                 <button
@@ -480,6 +494,7 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
               refrescarListas()
               await consultas.invalidateQueries({ queryKey: ['conversacion', idConversacion] })
               await consultas.invalidateQueries({ queryKey: claveMensajes })
+              avisoInfo('Chat con la IA', 'Lo ves en la pestaña «Asistente IA» (morado).')
             }}
           />
           <DialogoFinalizar
@@ -643,9 +658,11 @@ function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWha
 }
 
 function chatEnListas(consultas: QueryClient, id: number): ConversacionChat | undefined {
-  for (const [, lista] of consultas.getQueriesData<ConversacionChat[]>({ queryKey: ['chats'] })) {
-    const encontrado = Array.isArray(lista) ? lista.find((chat) => chat.id === id) : undefined
-    if (encontrado) return encontrado
+  for (const clave of [['chats'], ['chats-ia']] as const) {
+    for (const [, lista] of consultas.getQueriesData<ConversacionChat[]>({ queryKey: clave })) {
+      const encontrado = Array.isArray(lista) ? lista.find((chat) => chat.id === id) : undefined
+      if (encontrado) return encontrado
+    }
   }
   return undefined
 }
