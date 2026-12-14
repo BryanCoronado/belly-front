@@ -373,6 +373,16 @@ export type ConversacionChat = {
   ultimo_mensaje_contesta: 'cliente' | 'usuario' | 'bot' | null
   /** 1 inicial · 2 enviado · 3 entregado · 4 leído · 5 error */
   ultimo_mensaje_id_estado?: number | null
+  /** Sesión activa del asistente IA en este chat */
+  ia_activa?: boolean | number | null
+  ia_id_agente?: number | null
+  ia_agente_nombre?: string | null
+}
+
+export type MetaIaChat = {
+  ia_activa: boolean
+  id_agente?: number | null
+  agente_nombre?: string | null
 }
 
 export type FiltrosChat = {
@@ -465,7 +475,7 @@ export async function leerChats(bandeja: BandejaChat, busqueda: string, filtros:
   if (filtros.id_tipo !== undefined && filtros.id_tipo !== null) parametros.set('id_tipo', String(filtros.id_tipo))
   if (filtros.id_etiqueta_cliente) parametros.set('id_etiqueta_cliente', String(filtros.id_etiqueta_cliente))
   const datos = await solicitar(`${RUTAS_BANDEJA[bandeja]}?${parametros}`, { method: 'GET', conToken: true })
-  return Array.isArray(datos.data) ? (datos.data as ConversacionChat[]) : []
+  return Array.isArray(datos.data) ? (datos.data as ConversacionChat[]).map(normalizarChatLista) : []
 }
 
 type DetalleConversacion = {
@@ -474,6 +484,15 @@ type DetalleConversacion = {
   cliente: { id: number | null; nombre: string | null; apellido: string | null; nombre_completo: string | null; telefono: string | null }
   app: { nombre: string | null }
   detalle: { etiqueta: { nombre: string | null; color: string | null } }
+  ia?: { ia_activa?: boolean | number; id_agente?: number | null; agente_nombre?: string | null }
+}
+
+function normalizarChatLista<T extends ConversacionChat>(fila: T): T {
+  return {
+    ...fila,
+    ia_activa: Number(fila.ia_activa) === 1,
+    ia_agente_nombre: fila.ia_agente_nombre ?? null,
+  }
 }
 
 export async function leerDestinoAviso(id: number): Promise<{
@@ -492,8 +511,8 @@ export async function leerDestinoAviso(id: number): Promise<{
 
 export async function leerConversacion(id: number): Promise<ConversacionChat> {
   const datos = await solicitar(`/v1/conversacion/ver/${id}`, { method: 'GET', conToken: true })
-  const { conversacion, cliente, app, detalle, usuario } = datos.data as DetalleConversacion
-  return {
+  const { conversacion, cliente, app, detalle, usuario, ia } = datos.data as DetalleConversacion
+  return normalizarChatLista({
     id: Number(conversacion.id),
     id_app: Number(conversacion.id_app),
     id_estado: Number(conversacion.id_estado),
@@ -515,7 +534,26 @@ export async function leerConversacion(id: number): Promise<ConversacionChat> {
     texto_ultimo_mensaje: null,
     ultimo_mensaje_fecha: null,
     ultimo_mensaje_contesta: null,
-  }
+    ia_activa: ia?.ia_activa ?? false,
+    ia_id_agente: ia?.id_agente ?? null,
+    ia_agente_nombre: ia?.agente_nombre ?? null,
+  })
+}
+
+export async function delegarChatIa(idConversacion: number, idAgente?: number | null): Promise<MetaIaChat> {
+  const datos = await solicitar(`/v1/ia/conversaciones/${idConversacion}/delegar`, {
+    method: 'POST',
+    cuerpo: idAgente ? { id_agente: idAgente } : {},
+    conToken: true,
+  })
+  const meta = datos.data as MetaIaChat & { ia_activa?: boolean | number }
+  return { ...meta, ia_activa: Boolean(meta.ia_activa) }
+}
+
+export async function retirarChatIa(idConversacion: number): Promise<MetaIaChat> {
+  const datos = await solicitar(`/v1/ia/conversaciones/${idConversacion}/retirar`, { method: 'POST', cuerpo: {}, conToken: true })
+  const meta = datos.data as MetaIaChat & { ia_activa?: boolean | number }
+  return { ...meta, ia_activa: Boolean(meta.ia_activa) }
 }
 
 export async function leerContadoresChat(): Promise<ContadoresChat> {
@@ -712,7 +750,7 @@ export async function leerSupervision({ estado, idUsuario, busqueda }: FiltrosSu
     parametros.set('search', busqueda.trim())
   }
   const datos = await solicitar(`/v1/conversacion/supervision?${parametros}`, { method: 'GET', conToken: true })
-  return Array.isArray(datos.data) ? (datos.data as ConversacionSupervision[]) : []
+  return Array.isArray(datos.data) ? (datos.data as ConversacionSupervision[]).map(normalizarChatLista) : []
 }
 
 export async function transferirChat(idConversacion: number, idUsuarioDestino: number): Promise<void> {

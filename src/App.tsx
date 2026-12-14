@@ -37,6 +37,7 @@ import { PagosOperador } from '@/paginas/operador/PagosOperador'
 import { PlanesOperador } from '@/paginas/operador/PlanesOperador'
 import { Cuenta } from '@/paginas/Cuenta'
 import { Perfil } from '@/paginas/Perfil'
+import { Tutoriales } from '@/paginas/Tutoriales'
 import { Registro } from '@/paginas/Registro'
 import { leerSesion, rutaTrasEntrar } from '@/sesion'
 
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="/inicio" element={<Navigate to="/chats" replace />} />
           <Route path="/panel" element={<Inicio />} />
           <Route path="/perfil" element={<Perfil />} />
+          <Route path="/tutoriales" element={<Tutoriales />} />
           <Route path="/cuenta" element={<Cuenta />} />
           <Route path="/dashboard" element={<Navigate to="/panel" replace />} />
           <Route element={<RequiereWhatsapp />}>

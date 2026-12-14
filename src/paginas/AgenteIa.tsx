@@ -60,7 +60,7 @@ export function AgenteIa() {
     <div className="min-w-0 space-y-6">
       <CabeceraPagina
         titulo="Asistente IA"
-        descripcion="Responde chats cuando no hay un asesor, con lo que tú le enseñes. Si no puede, pasa el chat a tu equipo."
+        descripcion="Atiende solo chats nuevos que le mande el reparto. Los chats que ya tenía una persona siguen con ella: no esperes que la IA conteste ahí."
       />
 
       {estado.isLoading || !estado.data ? (
@@ -260,11 +260,12 @@ function UsoEnReparto({ agente, enPlan, conectada }: { agente: ResumenAgenteIa; 
   const recibe = agente.en_reparto === 'conectado' || agente.en_reparto === 'todos'
   const listo = recibe && agente.activo && conectada
   const texto = {
-    conectado: 'Recibe los chats que el Reparto de chats le envía.',
-    todos: 'Atiende todos los chats nuevos.',
-    suelto: 'Está en el Reparto de chats, pero ningún camino llega a él. Conéctalo con una flecha para que reciba chats.',
+    conectado:
+      'Recibe los chats nuevos que el Reparto de chats le envía. En un chat antiguo usa «Pasar a la IA» en la cabecera del chat.',
+    todos: 'Atiende todos los chats nuevos. Los chats antiguos o ya abiertos siguen con quien los tenía.',
+    suelto: 'Está en el Reparto de chats, pero ningún camino llega a él. Conéctalo con una flecha para que reciba chats nuevos.',
     no: enPlan
-      ? 'No está en el Reparto de chats, así que no recibirá chats. Agrégalo como paso «Asistente IA».'
+      ? 'No está en el Reparto de chats, así que no recibirá chats nuevos. Agrégalo como paso «Asistente IA».'
       : agente.activo
         ? 'Sin el reparto de chats solo atiende el primer asistente que creaste, y no es este.'
         : 'Está apagado y no recibe chats.',

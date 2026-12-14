@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, Bell, BellOff, Clock3, LayoutDashboard, ListFilter, MessageCircle, MessagesSquare, Plus, X } from 'lucide-react'
+import { Archive, ArrowLeft, Bell, BellOff, Clock3, LayoutDashboard, ListFilter, MessageCircle, MessagesSquare, Plus, Sparkles, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useAjustesCrm } from '../clientes/crm'
 import { fechaLista, leerFecha, nombreContacto, vistaPrevia } from './formato'
+import { iaAtiende, nombreAsistenteChat } from './iaChat'
 import {
   AvatarWa,
   IconoArchivados,
@@ -310,6 +311,7 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
   const mio = chat.ultimo_mensaje_contesta && chat.ultimo_mensaje_contesta !== 'cliente'
   const archivado = Number(chat.archivado) === 1
   const silenciado = chatSilenciado(chat.id)
+  const conIa = iaAtiende(chat)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
   const archivar = useMutation({
@@ -356,6 +358,14 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
       >
         <span className="relative shrink-0">
           <AvatarWa nombre={nombre} className="size-[49px]" />
+          {conIa ? (
+            <span
+              title={nombreAsistenteChat(chat)}
+              className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-fuchsia-600 text-white ring-2 ring-[var(--wa-lista)]"
+            >
+              <Sparkles className="size-3" />
+            </span>
+          ) : null}
           {detalle ? <span className="absolute -right-0.5 -bottom-0.5">{detalle}</span> : null}
         </span>
         <div className="min-w-0 flex-1 border-b border-[#f2f2f2] py-[13px] pr-3 dark:border-[#222d34]">
@@ -377,6 +387,9 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
                 noLeidos ? 'font-medium text-[var(--wa-texto)]' : 'text-[var(--wa-muted)]',
               )}
             >
+              {conIa ? (
+                <span className="shrink-0 text-[11px] font-semibold text-fuchsia-700">{nombreAsistenteChat(chat)} ·</span>
+              ) : null}
               {mio ? <IconoTick estado={estado} /> : null}
               <span className="truncate">{vistaPrevia(chat)}</span>
             </span>

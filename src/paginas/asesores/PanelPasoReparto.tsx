@@ -292,7 +292,7 @@ function Formulario({
             </p>
           ) : null}
           <Nota>
-            El asistente contesta solo. Cuando el cliente pide una persona, quiere comprar o la IA no sabe responder, el chat sigue por la flecha «Cuando pase a una persona».
+            Solo entra en chats nuevos. Si el cliente ya tenía conversación abierta, no esperes a la IA: sigue quien lo atendía. Cuando el cliente pide una persona, quiere comprar o la IA no sabe responder, el chat sigue por «Cuando pase a una persona».
           </Nota>
           <Link to="/agente-ia" className="inline-block text-xs font-medium text-emerald-700 underline-offset-2 hover:underline">
             {catalogo.agentes.length ? 'Configurar asistentes' : 'Crear mi primer asistente'}

@@ -112,7 +112,7 @@ export const META: Record<TipoNodoReparto, Meta> = {
   },
   agente_ia: {
     titulo: 'Asistente IA',
-    descripcion: 'Lo atiende la IA hasta pasarlo a una persona',
+    descripcion: 'Atiende chats nuevos hasta pasarlos a una persona',
     icono: Sparkles,
     color: '#c026d3',
     cabecera: 'bg-fuchsia-600 text-white',

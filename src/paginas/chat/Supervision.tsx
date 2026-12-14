@@ -20,6 +20,7 @@ import { esAdministrador, leerSesion } from '@/sesion'
 import { CargandoLista, ItemChat } from './ListaChats'
 import { PanelConversacion } from './PanelConversacion'
 import { IconoBuscar } from './iconosWa'
+import { iaAtiende, nombreAsistenteChat } from './iaChat'
 
 const ESTADOS: { id: EstadoSupervision; titulo: string }[] = [
   { id: 'activos', titulo: 'En curso' },
@@ -30,6 +31,9 @@ const ESTADOS: { id: EstadoSupervision; titulo: string }[] = [
 const ESTADO_FINALIZADA = 2
 
 function quienAtiende(chat: ConversacionSupervision): string {
+  if (iaAtiende(chat)) {
+    return `${nombreAsistenteChat(chat)} (IA)`
+  }
   if (Number(chat.usuario_es_bot) === 1) {
     return 'Respuestas automáticas'
   }

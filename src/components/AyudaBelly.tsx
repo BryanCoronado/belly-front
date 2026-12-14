@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
-import { Users } from 'lucide-react'
+import { GraduationCap, Users } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { IconoWhatsapp } from '@/components/IconoWhatsapp'
 import { buttonVariants } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -37,8 +38,14 @@ export function BotonContactoBelly({ className, ...rest }: ComponentProps<'a'>) 
 }
 
 export function ItemsAyudaBelly() {
+  const navegar = useNavigate()
+
   return (
     <>
+      <DropdownMenuItem onClick={() => navegar('/tutoriales')}>
+        <GraduationCap />
+        Tutoriales
+      </DropdownMenuItem>
       <DropdownMenuItem onClick={() => abrir(COMUNIDAD_WHATSAPP)}>
         <Users />
         Únete a nuestra comunidad

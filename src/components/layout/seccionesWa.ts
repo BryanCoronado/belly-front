@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CircleUserRound,
   FolderKanban,
+  GraduationCap,
   Headset,
   LayoutDashboard,
   MessageCircleMore,
@@ -141,6 +142,7 @@ export const SECCIONES_WA: SeccionWa[] = [
     icono: IconoAjustes,
     zona: 'abajo',
     entradas: [
+      { titulo: 'Tutoriales', descripcion: 'Videos para aprender a usar Belly', ruta: '/tutoriales', icono: GraduationCap, siempre: true },
       { titulo: 'Mi perfil', descripcion: 'Nombre, foto y contraseña', ruta: '/perfil', icono: UserRound, siempre: true },
       { titulo: 'Membresía', descripcion: 'Plan, límites y pagos', ruta: '/cuenta', icono: Wallet, soloAdmin: true, siempre: true },
       { titulo: 'Integraciones', descripcion: 'Conecta tus canales y apps', ruta: '/integraciones', icono: Plug },

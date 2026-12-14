@@ -10,11 +10,21 @@ import {
   FileText,
   Lock,
   MessageCircleMore,
+  Sparkles,
   UserRound,
   X,
 } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { abrirChat, archivarChat, enviarMensaje, leerConversacion, leerMensajes, type ConversacionChat, type MensajeChat } from '@/api'
+import {
+  abrirChat,
+  archivarChat,
+  enviarMensaje,
+  leerConversacion,
+  leerMensajes,
+  retirarChatIa,
+  type ConversacionChat,
+  type MensajeChat,
+} from '@/api'
 import { FichaCliente } from '../clientes/FichaCliente'
 import { useAjustesCrm } from '../clientes/crm'
 import {
@@ -25,13 +35,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
-import { avisoError, avisoInfo } from '@/lib/avisos'
+import { avisoError, avisoExito, avisoInfo } from '@/lib/avisos'
+import { useModulosPlan } from '@/lib/modulosPlan'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
 import { useAvisos } from '@/hooks/use-avisos'
 import { cn } from '@/lib/utils'
 import { BurbujaMensaje, type CitaMensaje } from './BurbujaMensaje'
 import { PanelCliente } from './PanelCliente'
-import { DialogoFinalizar, DialogoPlantilla } from './Dialogos'
+import { DialogoDelegarIa, DialogoFinalizar, DialogoPlantilla } from './Dialogos'
+import { iaAtiende, InsigniaIaChat, nombreAsistenteChat } from './iaChat'
 import { claveDia, etiquetaDia, leerFecha, nombreContacto, ventanaAbierta } from './formato'
 import { aFormatoWhatsapp } from './textoWhatsapp'
 import { Redactor, type CitaRedactor, type EnvioRedactor } from './Redactor'
@@ -55,7 +67,9 @@ type Props = {
 export function PanelConversacion({ idConversacion, alVolver, className, supervision = false, acciones, aviso }: Props) {
   const consultas = useQueryClient()
   const claveMensajes = ['mensajes', idConversacion]
-  const [dialogo, setDialogo] = useState<'plantilla' | 'finalizar' | null>(null)
+  const [dialogo, setDialogo] = useState<'plantilla' | 'finalizar' | 'delegar_ia' | null>(null)
+  const modulos = useModulosPlan()
+  const conIa = modulos?.ia !== false
   const [perfilAbierto, setPerfilAbierto] = useState(false)
   const [cita, setCita] = useState<CitaRedactor | null>(null)
   const prefs = useAvisos()
@@ -143,6 +157,17 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
   const finalizada = chat?.id_estado === ESTADO_FINALIZADA
   const archivado = Number(chat?.archivado) === 1
 
+  const retirarIa = useMutation({
+    mutationFn: () => retirarChatIa(idConversacion),
+    onSuccess: async () => {
+      avisoExito('Tomaste el chat', 'La IA ya no responderá aquí hasta que la vuelvas a activar.')
+      refrescarListas()
+      await consultas.invalidateQueries({ queryKey: ['conversacion', idConversacion] })
+      await consultas.invalidateQueries({ queryKey: claveMensajes })
+    },
+    onError: (error) => avisoError(error, 'No se pudo tomar el chat'),
+  })
+
   const archivo = useMutation({
     mutationFn: () => archivarChat(idConversacion, !archivado),
     onSuccess: () => {
@@ -171,7 +196,14 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
     setBuscando(false)
     setFiltroMensajes('')
   }
-  const subtitulo = finalizada ? 'Conversación cerrada' : ventana === false ? 'Solo plantillas · ventana de 24 h cerrada' : null
+  const iaActiva = iaAtiende(chat)
+  const subtitulo = finalizada
+    ? 'Conversación cerrada'
+    : iaActiva
+      ? `${nombreAsistenteChat(chat)} está atendiendo`
+      : ventana === false
+        ? 'Solo plantillas · ventana de 24 h cerrada'
+        : null
 
   return (
     <div className={cn('flex h-full min-h-0 min-w-0', className)}>
@@ -198,8 +230,15 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
             >
               <AvatarWa nombre={nombre} className="size-10" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] leading-[21px] text-[var(--wa-texto)]">{nombre}</p>
-                {subtitulo ? <p className="truncate text-[13px] leading-5 text-[var(--wa-muted)]">{subtitulo}</p> : null}
+                <div className="flex min-w-0 items-center gap-2">
+                  <p className="truncate text-[16px] leading-[21px] text-[var(--wa-texto)]">{nombre}</p>
+                  {iaActiva ? <InsigniaIaChat chat={chat} className="hidden shrink-0 sm:inline-flex" /> : null}
+                </div>
+                {subtitulo ? (
+                  <p className={cn('truncate text-[13px] leading-5', iaActiva ? 'text-fuchsia-700' : 'text-[var(--wa-muted)]')}>
+                    {subtitulo}
+                  </p>
+                ) : null}
               </div>
             </button>
             <div className="flex shrink-0 items-center gap-1">
@@ -243,6 +282,42 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
               >
                 <IconoBuscar className="size-[22px]" />
               </BotonCabecera>
+              {conIa && !finalizada && !supervision ? (
+                iaActiva ? (
+                  <button
+                    type="button"
+                    onClick={() => retirarIa.mutate()}
+                    disabled={retirarIa.isPending}
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--wa-chip-borde)] bg-white px-3 text-[13px] font-medium text-[var(--wa-texto)] hover:bg-black/[0.04]"
+                    title="La IA deja de contestar y el chat pasa a ti"
+                  >
+                    <UserRound className="size-4 text-[var(--wa-icono)]" />
+                    <span className="hidden min-[480px]:inline">Tomar chat</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDialogo('delegar_ia')}
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-fuchsia-600 px-3 text-[13px] font-semibold text-white shadow-sm hover:bg-fuchsia-700"
+                    title="Pasar a la IA, también en chats antiguos"
+                  >
+                    <Sparkles className="size-4" />
+                    <span className="hidden min-[480px]:inline">Pasar a la IA</span>
+                  </button>
+                )
+              ) : null}
+              {!finalizada && !supervision ? (
+                <button
+                  type="button"
+                  onClick={() => setDialogo('finalizar')}
+                  data-tour="finalizar-chat"
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--wa-verde)] px-3 text-[13px] font-semibold text-white shadow-sm transition hover:brightness-95 active:brightness-90"
+                  title="Cierra el chat y elige el motivo"
+                >
+                  <CircleCheckBig className="size-4" />
+                  <span className="hidden min-[420px]:inline">Finalizar</span>
+                </button>
+              ) : null}
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -282,11 +357,27 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
                       {archivado ? 'Desarchivar' : 'Archivar chat'}
                     </DropdownMenuItem>
                   ) : null}
+                  {conIa && !finalizada ? (
+                    iaActiva ? (
+                      <DropdownMenuItem onClick={() => retirarIa.mutate()} disabled={retirarIa.isPending}>
+                        <UserRound />
+                        Tomar chat (quitar la IA)
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem onClick={() => setDialogo('delegar_ia')}>
+                        <Sparkles />
+                        Pasar a la IA
+                      </DropdownMenuItem>
+                    )
+                  ) : null}
                   {!finalizada ? (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setDialogo('finalizar')} data-tour="finalizar-chat">
-                        <CircleCheckBig />
+                      <DropdownMenuItem
+                        onClick={() => setDialogo('finalizar')}
+                        className="text-emerald-800 focus:bg-emerald-50 focus:text-emerald-900"
+                      >
+                        <CircleCheckBig className="text-emerald-600" />
                         Finalizar conversación
                       </DropdownMenuItem>
                     </>
@@ -378,6 +469,17 @@ export function PanelConversacion({ idConversacion, alVolver, className, supervi
               setDialogo(null)
               consultas.invalidateQueries({ queryKey: claveMensajes })
               refrescarListas()
+            }}
+          />
+          <DialogoDelegarIa
+            abierto={dialogo === 'delegar_ia'}
+            idConversacion={idConversacion}
+            alCerrar={() => setDialogo(null)}
+            alDelegado={async () => {
+              setDialogo(null)
+              refrescarListas()
+              await consultas.invalidateQueries({ queryKey: ['conversacion', idConversacion] })
+              await consultas.invalidateQueries({ queryKey: claveMensajes })
             }}
           />
           <DialogoFinalizar

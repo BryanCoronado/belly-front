@@ -208,12 +208,17 @@ export function gruposDesdeMenu(grupos: GrupoMenu[]): GrupoNavegacion[] {
 
 export function tituloDeRuta(ruta: string): string {
   if (ruta === '/catalogo/lab' || ruta.startsWith('/catalogo/lab')) return 'Constructor'
-  return moduloDeRuta(ruta)?.titulo ?? (ruta === '/perfil' ? 'Mi perfil' : '')
+  return (
+    moduloDeRuta(ruta)?.titulo ?? (ruta === '/perfil' ? 'Mi perfil' : ruta === '/tutoriales' ? 'Tutoriales' : '')
+  )
 }
 
 export function moduloDeRuta(ruta: string): EnlaceNavegacion | null {
   if (ruta === '/perfil') {
     return { titulo: 'Mi perfil', ruta: '/perfil', icono: CircleUserRound, tono: 'bg-violet-100 text-violet-700' }
+  }
+  if (ruta === '/tutoriales') {
+    return { titulo: 'Tutoriales', ruta: '/tutoriales', icono: Eye, tono: 'bg-sky-100 text-sky-700' }
   }
   if (ruta === '/catalogo/lab' || ruta.startsWith('/catalogo/lab')) {
     return { titulo: 'Constructor', ruta: '/catalogo/lab', icono: BookImage, tono: TONO_RUTA['/catalogo'] }

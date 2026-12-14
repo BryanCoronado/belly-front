@@ -1,7 +1,17 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CircleHelp, FileText, ImageIcon, Loader2, Search, Send, Video } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { ErrorSolicitud, enviarPlantilla, finalizarChat, leerMotivosCierre, leerPlantillasWhatsapp, type PlantillaWhatsapp } from '@/api'
+import {
+  delegarChatIa,
+  ErrorSolicitud,
+  enviarPlantilla,
+  finalizarChat,
+  leerEstadoIa,
+  leerMotivosCierre,
+  leerPlantillasWhatsapp,
+  type PlantillaWhatsapp,
+} from '@/api'
+import { CLAVE_IA } from '../agente-ia/claves'
 import { NotaFalloWhatsapp } from './FalloWhatsapp'
 import { Campo, CampoSelect } from '@/components/Campo'
 import { Button } from '@/components/ui/button'
@@ -416,6 +426,81 @@ export function DialogoFinalizar({ abierto, idConversacion, alCerrar, alFinaliza
             <Button type="submit" disabled={cierre.isPending || idMotivo === 0}>
               {cierre.isPending ? <Loader2 className="animate-spin" /> : null}
               Finalizar
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type PropsDelegarIa = {
+  abierto: boolean
+  idConversacion: number
+  alCerrar: () => void
+  alDelegado: () => void
+}
+
+export function DialogoDelegarIa({ abierto, idConversacion, alCerrar, alDelegado }: PropsDelegarIa) {
+  const estado = useQuery({ queryKey: CLAVE_IA, queryFn: leerEstadoIa, enabled: abierto, staleTime: 60_000 })
+  const agentes = (estado.data?.agentes ?? []).filter((a) => a.activo)
+  const [idAgente, setIdAgente] = useState(0)
+
+  const delegar = useMutation({
+    mutationFn: () => delegarChatIa(idConversacion, agentes.length > 1 ? idAgente : agentes[0]?.id),
+    onSuccess: () => {
+      avisoExito('El asistente tomó el chat', 'Si el cliente tenía un mensaje pendiente, la IA puede responder ahora.')
+      setIdAgente(0)
+      alDelegado()
+    },
+    onError: (error) => avisoError(error, 'No se pudo pasar a la IA'),
+  })
+
+  const listo = agentes.length === 1 || idAgente > 0
+
+  return (
+    <Dialog open={abierto} onOpenChange={(abrir) => !abrir && alCerrar()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Pasar a la IA</DialogTitle>
+          <DialogDescription>
+            Sirve también para chats antiguos. El asistente contestará los siguientes mensajes y los que ya esperaban respuesta.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="grid gap-4"
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            if (listo) delegar.mutate()
+          }}
+        >
+          {estado.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando asistentes…</p>
+          ) : agentes.length === 0 ? (
+            <p className="text-sm text-amber-800">No hay ningún asistente encendido. Revísalo en Asistente IA.</p>
+          ) : agentes.length === 1 ? (
+            <p className="text-sm text-muted-foreground">
+              Atenderá <strong className="text-foreground">{agentes[0].nombre}</strong>.
+            </p>
+          ) : (
+            <CampoSelect etiqueta="¿Qué asistente?" value={idAgente} onChange={(e) => setIdAgente(Number(e.target.value))} required>
+              <option value={0} disabled>
+                Elige uno…
+              </option>
+              {agentes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nombre}
+                </option>
+              ))}
+            </CampoSelect>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={alCerrar}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={delegar.isPending || !listo || agentes.length === 0}>
+              {delegar.isPending ? <Loader2 className="animate-spin" /> : null}
+              Pasar a la IA
             </Button>
           </DialogFooter>
         </form>
