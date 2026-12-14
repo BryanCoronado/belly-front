@@ -94,6 +94,7 @@ export const SECCIONES_WA: SeccionWa[] = [
     zona: 'arriba',
     entradas: [
       { titulo: 'Respuestas automáticas', descripcion: 'Flujos y bots que contestan solos', ruta: '/automatizacion', icono: Bot },
+      { titulo: 'Registros de flujos', descripcion: 'Datos que respondieron los clientes', ruta: '/automatizacion/registros', icono: Bot },
       { titulo: 'Asistente IA', descripcion: 'Un agente que responde con tu información', ruta: '/agente-ia', icono: Sparkles },
       { titulo: 'Respuestas rápidas', descripcion: 'Textos listos para el rayo del chat', ruta: '/plantillas', icono: FolderKanban },
     ],

@@ -138,7 +138,11 @@ function AjustesInicio({ datos, poner }: { datos: DatosPaso; poner: (parcial: Da
   return (
     <div className="space-y-4">
       <Nota>
-        Este flujo no elige a quién le llega el chat. En <b>Reparto de chats</b>, el camino que deba usar este guion tiene que terminar en <b>Usar respuestas automáticas</b> y elegir este flujo. Si ese camino termina en un asistente de IA, este flujo no corre.
+        Este flujo no elige a quién le llega el chat. En <b>Reparto de chats</b>, el camino que deba usar este guion tiene que terminar en <b>Usar respuestas automáticas</b> y elegir este flujo. Si ese camino termina en un asistente de IA, este flujo no corre. Lo que responda el cliente queda en{' '}
+        <Link to="/automatizacion/registros" className="font-medium underline-offset-2 hover:underline">
+          Registros
+        </Link>
+        , con el nombre de los campos de ese momento.
       </Nota>
       <Palabras
         etiqueta="Si escribe esto, pasa con una persona"

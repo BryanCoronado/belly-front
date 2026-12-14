@@ -1466,6 +1466,43 @@ export type ResumenBot = {
 }
 
 /** Lo que el bot recogió en una conversación (null si el bot no participó). */
+export type CampoRegistroFlujo = { clave: string; etiqueta: string; valor: string }
+
+export type RegistroFlujo = {
+  id: number
+  id_conversacion: number | null
+  nombre_flujo: string
+  cliente_nombre: string
+  telefono: string
+  origen: 'formulario' | 'pregunta'
+  paso: string
+  campos: CampoRegistroFlujo[]
+  texto: string
+  creado: string
+}
+
+export type ListaRegistrosFlujo = { registros: RegistroFlujo[]; total: number; pagina: number }
+
+export async function listarRegistrosFlujo(filtros: { flujo?: number; q?: string; pagina?: number }): Promise<ListaRegistrosFlujo> {
+  const params = new URLSearchParams()
+  if (filtros.flujo) params.set('flujo', String(filtros.flujo))
+  if (filtros.q) params.set('q', filtros.q)
+  if (filtros.pagina) params.set('pagina', String(filtros.pagina))
+  const consulta = params.toString()
+  const datos = await solicitar(`${RUTA_FLUJOS}/registros${consulta ? `?${consulta}` : ''}`, { method: 'GET', conToken: true })
+  const lista = datos.data as ListaRegistrosFlujo | undefined
+  return lista ?? { registros: [], total: 0, pagina: 1 }
+}
+
+export async function exportarRegistrosFlujo(filtros: { flujo?: number; q?: string }): Promise<{ csv: string; nombre: string }> {
+  const params = new URLSearchParams()
+  if (filtros.flujo) params.set('flujo', String(filtros.flujo))
+  if (filtros.q) params.set('q', filtros.q)
+  const consulta = params.toString()
+  const datos = await solicitar(`${RUTA_FLUJOS}/registros/exportar${consulta ? `?${consulta}` : ''}`, { method: 'GET', conToken: true })
+  return datos.data as { csv: string; nombre: string }
+}
+
 export async function leerResumenBot(idConversacion: number): Promise<ResumenBot | null> {
   const datos = await solicitar(`/v1/bot/conversaciones/${idConversacion}/resumen`, { method: 'GET', conToken: true })
   return (datos.data as ResumenBot | null | undefined) ?? null

@@ -22,6 +22,7 @@ import { ListaNegra } from '@/paginas/Modulos'
 import { Plantillas } from '@/paginas/plantillas/PlantillasRapidas'
 import { EditorFlujo } from '@/paginas/automatizacion/EditorFlujo'
 import { Flujos } from '@/paginas/automatizacion/Flujos'
+import { RegistrosFlujo } from '@/paginas/automatizacion/RegistrosFlujo'
 import { Clientes } from '@/paginas/clientes/Clientes'
 import { ImportarClientes } from '@/paginas/clientes/ImportarClientes'
 import { DetalleEnvio } from '@/paginas/envios/DetalleEnvio'
@@ -77,6 +78,7 @@ export default function App() {
             <Route path="/plantillas" element={<Plantillas />} />
             <Route path="/asesores" element={<Asesores />} />
             <Route path="/automatizacion" element={<Flujos />} />
+            <Route path="/automatizacion/registros" element={<RegistrosFlujo />} />
             <Route path="/automatizacion/:id" element={<EditorFlujo />} />
             <Route path="/envios" element={<Envios />} />
             <Route path="/envios/nuevo" element={<NuevoEnvio />} />

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, Copy, LoaderCircle, MessagesSquare, Plus, Trash2, Workflow } from 'lucide-react'
+import { Bot, Check, ClipboardList, Copy, LoaderCircle, MessagesSquare, Plus, Trash2, Workflow } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   cambiarEstadoFlujo,
@@ -41,10 +41,16 @@ export function Flujos() {
             : 'Arma un asistente que conteste solo por WhatsApp con botones y mensajes que tú escribes.'
         }
         acciones={
-          <Button size="lg" onClick={() => setCreando(true)}>
-            <Plus />
-            Nuevo flujo
-          </Button>
+          <>
+            <Link to="/automatizacion/registros" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              <ClipboardList />
+              Registros
+            </Link>
+            <Button size="lg" onClick={() => setCreando(true)}>
+              <Plus />
+              Nuevo flujo
+            </Button>
+          </>
         }
       />
 
