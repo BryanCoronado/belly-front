@@ -12,6 +12,7 @@ const TITULOS: Record<string, string> = {
   '/operador/empresas': 'Empresas',
   '/operador/planes': 'Planes',
   '/operador/pagos': 'Pagos',
+  '/operador/tutoriales': 'Tutoriales',
 }
 
 export function LayoutOperador() {

@@ -1242,6 +1242,45 @@ export async function eliminarAdicional(id: number): Promise<void> {
   await solicitar(`/v1/configuracion/adicionales/${id}`, { method: 'DELETE', conToken: true })
 }
 
+export type TutorialBelly = {
+  id: number
+  titulo: string
+  descripcion: string
+  youtube_id: string
+  orden: number
+  activo: boolean
+}
+
+export type TutorialEdicion = { titulo: string; descripcion: string; enlace: string; activo: boolean }
+
+export async function leerTutoriales(): Promise<TutorialBelly[]> {
+  const datos = await solicitar('/v1/tutoriales', { method: 'GET', conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as TutorialBelly[]) : []
+}
+
+export async function listarTutorialesOperador(): Promise<TutorialBelly[]> {
+  const datos = await solicitar('/v1/configuracion/tutoriales', { method: 'GET', conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as TutorialBelly[]) : []
+}
+
+export async function guardarTutorial(cuerpo: TutorialEdicion, id?: number): Promise<TutorialBelly> {
+  const datos = await solicitar(id ? `/v1/configuracion/tutoriales/${id}` : '/v1/configuracion/tutoriales', {
+    method: id ? 'PUT' : 'POST',
+    cuerpo,
+    conToken: true,
+  })
+  return datos.data as TutorialBelly
+}
+
+export async function eliminarTutorial(id: number): Promise<void> {
+  await solicitar(`/v1/configuracion/tutoriales/${id}`, { method: 'DELETE', conToken: true })
+}
+
+export async function ordenarTutoriales(ids: number[]): Promise<TutorialBelly[]> {
+  const datos = await solicitar('/v1/configuracion/tutoriales/orden', { method: 'PUT', cuerpo: { ids }, conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as TutorialBelly[]) : []
+}
+
 export async function contratarAdicional(id: number, cantidad: number): Promise<CuentaEmpresa> {
   const datos = await solicitar(`/v1/empresa/adicionales/${id}`, { method: 'PUT', cuerpo: { cantidad }, conToken: true })
   return datos.data as CuentaEmpresa

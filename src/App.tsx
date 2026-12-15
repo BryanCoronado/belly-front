@@ -35,6 +35,7 @@ import { EmpresasOperador } from '@/paginas/operador/EmpresasOperador'
 import { EntrarComo } from '@/paginas/operador/EntrarComo'
 import { InicioOperador } from '@/paginas/operador/InicioOperador'
 import { PagosOperador } from '@/paginas/operador/PagosOperador'
+import { TutorialesOperador } from '@/paginas/operador/TutorialesOperador'
 import { PlanesOperador } from '@/paginas/operador/PlanesOperador'
 import { Cuenta } from '@/paginas/Cuenta'
 import { Perfil } from '@/paginas/Perfil'
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/operador/empresas" element={<EmpresasOperador />} />
           <Route path="/operador/planes" element={<PlanesOperador />} />
           <Route path="/operador/pagos" element={<PagosOperador />} />
+          <Route path="/operador/tutoriales" element={<TutorialesOperador />} />
         </Route>
         <Route element={<LayoutApp />}>
           <Route path="/inicio" element={<Navigate to="/chats" replace />} />

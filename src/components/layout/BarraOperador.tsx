@@ -1,4 +1,4 @@
-import { Building2, ChevronsUpDown, LayoutDashboard, LogOut, Receipt, Wallet } from 'lucide-react'
+import { Building2, ChevronsUpDown, GraduationCap, LayoutDashboard, LogOut, Receipt, Wallet } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LogoMarca } from '@/components/Marca'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -33,6 +33,7 @@ const ENLACES = [
   { titulo: 'Empresas', ruta: '/operador/empresas', icono: Building2 },
   { titulo: 'Planes', ruta: '/operador/planes', icono: Wallet },
   { titulo: 'Pagos', ruta: '/operador/pagos', icono: Receipt },
+  { titulo: 'Tutoriales', ruta: '/operador/tutoriales', icono: GraduationCap },
 ]
 
 export function BarraOperador({ usuario }: { usuario: UsuarioSesion }) {
