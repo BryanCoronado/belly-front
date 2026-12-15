@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { io } from 'socket.io-client'
-import { leerContadoresChat, leerDestinoAviso, leerPerfil } from '@/api'
+import { anunciarPresencia, leerContadoresChat, leerDestinoAviso, leerPerfil } from '@/api'
 import { useAvisos } from '@/hooks/use-avisos'
 import { avisoConversacion } from '@/lib/avisos'
 import { chatSilenciado, leerPrefsAviso, marcarAvisosLeidos, registrarAviso } from '@/lib/preferencias-aviso'
@@ -62,8 +62,30 @@ export function useTiempoReal() {
   }
 
   useEffect(() => {
+    if (leerSesion()?.usuario.impersonando) return
     if (abierto.current.chat) marcarAvisosLeidos(abierto.current.chat)
   }, [ubicacion.pathname, ubicacion.search])
+
+  useEffect(() => {
+    if (!leerSesion()?.token) return
+    let timer = 0
+    const enviar = () => {
+      if (document.visibilityState !== 'visible') return
+      void anunciarPresencia(window.location.pathname).catch(() => undefined)
+    }
+    const arrancar = () => {
+      window.clearInterval(timer)
+      if (document.visibilityState !== 'visible') return
+      enviar()
+      timer = window.setInterval(enviar, 20_000)
+    }
+    arrancar()
+    document.addEventListener('visibilitychange', arrancar)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', arrancar)
+    }
+  }, [ubicacion.pathname])
 
   useTituloPagina()
 

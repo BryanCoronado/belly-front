@@ -1010,6 +1010,39 @@ export async function listarEmpresasOperador(): Promise<EmpresaOperador[]> {
   return Array.isArray(datos.data) ? (datos.data as EmpresaOperador[]) : []
 }
 
+export type PersonaEnWeb = {
+  id: number
+  id_empresa: number
+  nombre: string
+  usuario: string
+  empresa: string
+  rol: string
+  ruta: string
+  desde: string
+  visto_en: string
+}
+
+export type PresenciaOperador = {
+  disponible: boolean
+  usando: PersonaEnWeb[]
+  mirando: PersonaEnWeb[]
+}
+
+export async function listarPresenciaOperador(): Promise<PresenciaOperador> {
+  const datos = await solicitar('/v1/configuracion/presencia', { method: 'GET', conToken: true })
+  const cuerpo = datos.data as Partial<PresenciaOperador> | undefined
+  return {
+    disponible: cuerpo?.disponible !== false,
+    usando: Array.isArray(cuerpo?.usando) ? cuerpo.usando : [],
+    mirando: Array.isArray(cuerpo?.mirando) ? cuerpo.mirando : [],
+  }
+}
+
+/** Avisa en qué pantalla está esta sesión. No marca chats ni conversaciones. */
+export async function anunciarPresencia(ruta: string): Promise<void> {
+  await solicitar('/v1/auth/presencia', { method: 'POST', cuerpo: { ruta }, conToken: true })
+}
+
 export async function cambiarEstadoEmpresa(id: number, activa: boolean): Promise<void> {
   await solicitar(`/v1/configuracion/empresas/${id}/estado`, {
     method: 'PUT',

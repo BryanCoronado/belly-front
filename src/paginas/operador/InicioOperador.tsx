@@ -3,6 +3,7 @@ import { ArrowRight, Building2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { listarEmpresasOperador } from '@/api'
 import { etiquetaPais, formatearTelefono } from '@/lib/paises'
+import { PresenciaWeb } from './PresenciaWeb'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
 import { Skeleton } from '@/components/ui/skeleton'
 import { nombreVisible, leerSesion } from '@/sesion'
@@ -30,6 +31,8 @@ export function InicioOperador() {
         <Cuadro titulo="Activas" valor={consulta.isPending ? null : activas} />
         <Cuadro titulo="Soles / mes" valor={consulta.isPending ? null : mensual} />
       </div>
+
+      <PresenciaWeb compacto />
 
       <section className="superficie overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">

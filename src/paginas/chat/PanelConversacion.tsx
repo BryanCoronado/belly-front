@@ -38,6 +38,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { avisoError, avisoExito, avisoInfo } from '@/lib/avisos'
 import { useModulosPlan } from '@/lib/modulosPlan'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
+import { leerSesion } from '@/sesion'
 import { useAvisos } from '@/hooks/use-avisos'
 import { cn } from '@/lib/utils'
 import { BurbujaMensaje, type CitaMensaje } from './BurbujaMensaje'
@@ -114,12 +115,13 @@ export function PanelConversacion({
   const hayNoLeidos = mensajes.data?.some((mensaje) => mensaje.contesta === 'cliente' && Number(mensaje.id_estado) === 3) ?? false
   const ultimoId = mensajes.data?.at(-1)?.id ?? 0
   const { mutate: marcarLeidos, isPending: marcando } = lectura
+  const observando = supervision || Boolean(leerSesion()?.usuario.impersonando)
 
   useEffect(() => {
-    if (!supervision && hayNoLeidos && !marcando) {
+    if (!observando && hayNoLeidos && !marcando) {
       marcarLeidos()
     }
-  }, [supervision, hayNoLeidos, ultimoId, marcando, marcarLeidos])
+  }, [observando, hayNoLeidos, ultimoId, marcando, marcarLeidos])
 
   const envio = useMutation({
     mutationFn: (envio: EnvioRedactor) =>

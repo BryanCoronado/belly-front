@@ -11,6 +11,7 @@ import { avisoError, avisoExito } from '@/lib/avisos'
 import { etiquetaPais, formatearTelefono } from '@/lib/paises'
 import { fechaSuscripcion, quedanDias } from '@/lib/suscripcion'
 import { CuentaEmpresaOperador } from './CuentaEmpresaOperador'
+import { PresenciaWeb } from './PresenciaWeb'
 import { SuscripcionEmpresa } from './SuscripcionEmpresa'
 
 const CLAVE = ['operador-empresas']
@@ -18,6 +19,11 @@ const CLAVE = ['operador-empresas']
 export function EmpresasOperador() {
   const cliente = useQueryClient()
   const [busqueda, setBusqueda] = useState('')
+  const [estadoEmpresa, setEstadoEmpresa] = useState('todas')
+  const [planFiltro, setPlanFiltro] = useState('todos')
+  const [paisFiltro, setPaisFiltro] = useState('todos')
+  const [whatsappFiltro, setWhatsappFiltro] = useState('todos')
+  const [cuentaFiltro, setCuentaFiltro] = useState('todas')
   const [ficha, setFicha] = useState<EmpresaOperador | null>(null)
   const [suscripcion, setSuscripcion] = useState<EmpresaOperador | null>(null)
   const consulta = useQuery({ queryKey: CLAVE, queryFn: listarEmpresasOperador })
@@ -45,16 +51,30 @@ export function EmpresasOperador() {
   })
 
   const filas = (consulta.data ?? []).filter((fila) => !fila.propia)
+  const planesDisponibles = useMemo(
+    () => [...new Set(filas.map((fila) => fila.plan_nombre || fila.plan).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+    [filas],
+  )
+  const paisesDisponibles = useMemo(
+    () => [...new Set(filas.map((fila) => fila.codigo_pais || '').filter(Boolean))].sort(),
+    [filas],
+  )
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
-    if (!q) {
-      return filas
-    }
-    return filas.filter((fila) =>
-      [fila.nombre, fila.admin_nombre, fila.admin_correo, fila.admin_celular, fila.admin_usuario, fila.numero_doc, fila.slug, etiquetaPais(fila.codigo_pais)]
-        .some((valor) => (valor ?? '').toLowerCase().includes(q)),
-    )
-  }, [filas, busqueda])
+    return filas.filter((fila) => {
+      if (estadoEmpresa === 'activas' && fila.estado !== 1) return false
+      if (estadoEmpresa === 'pausadas' && fila.estado === 1) return false
+      if (planFiltro !== 'todos' && (fila.plan_nombre || fila.plan) !== planFiltro) return false
+      if (paisFiltro !== 'todos' && (fila.codigo_pais || '') !== paisFiltro) return false
+      if (whatsappFiltro === 'conectado' && !fila.whatsapp) return false
+      if (whatsappFiltro === 'sin' && fila.whatsapp) return false
+      if (cuentaFiltro !== 'todas' && (fila.cuenta?.estado ?? '') !== cuentaFiltro) return false
+      if (!q) return true
+      return [fila.nombre, fila.admin_nombre, fila.admin_correo, fila.admin_celular, fila.admin_usuario, fila.numero_doc, fila.slug, etiquetaPais(fila.codigo_pais)]
+        .some((valor) => (valor ?? '').toLowerCase().includes(q))
+    })
+  }, [filas, busqueda, estadoEmpresa, planFiltro, paisFiltro, whatsappFiltro, cuentaFiltro])
+  const hayFiltro = busqueda.trim() !== '' || estadoEmpresa !== 'todas' || planFiltro !== 'todos' || paisFiltro !== 'todos' || whatsappFiltro !== 'todos' || cuentaFiltro !== 'todas'
 
   return (
     <div className="space-y-6">
@@ -63,14 +83,37 @@ export function EmpresasOperador() {
         descripcion="Cuentas con el teléfono y el país con el que se registraron. Puedes ver el detalle, cambiarles el plan o pausarlas."
       />
 
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={busqueda}
-          onChange={(evento) => setBusqueda(evento.target.value)}
-          placeholder="Buscar empresa, correo, teléfono o país"
-          className="pl-9"
+      <PresenciaWeb />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[16rem] flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={busqueda}
+            onChange={(evento) => setBusqueda(evento.target.value)}
+            placeholder="Buscar empresa, correo, teléfono o país"
+            className="pl-9"
+          />
+        </div>
+        <Filtro valor={estadoEmpresa} alCambiar={setEstadoEmpresa} opciones={[['todas', 'Estado'], ['activas', 'Activas'], ['pausadas', 'Pausadas']]} />
+        <Filtro valor={planFiltro} alCambiar={setPlanFiltro} opciones={[['todos', 'Plan'], ...planesDisponibles.map((plan) => [plan, plan] as [string, string])]} />
+        <Filtro valor={paisFiltro} alCambiar={setPaisFiltro} opciones={[['todos', 'País'], ...paisesDisponibles.map((pais) => [pais, etiquetaPais(pais)] as [string, string])]} />
+        <Filtro valor={whatsappFiltro} alCambiar={setWhatsappFiltro} opciones={[['todos', 'WhatsApp'], ['conectado', 'Conectado'], ['sin', 'Sin número']]} />
+        <Filtro
+          valor={cuentaFiltro}
+          alCambiar={setCuentaFiltro}
+          opciones={[
+            ['todas', 'Cuenta'],
+            ['prueba', 'Prueba'],
+            ['activa', 'Al día'],
+            ['por_pagar', 'Por pagar'],
+            ['suspendida', 'Suspendida'],
+            ['cancelada', 'Cancelada'],
+          ]}
         />
+        <span className="text-xs text-muted-foreground">
+          {visibles.length} de {filas.length}
+        </span>
       </div>
 
       <TablaResponsiva
@@ -79,10 +122,15 @@ export function EmpresasOperador() {
         clave={(fila) => String(fila.id)}
         vacio={{
           icono: Building2,
-          titulo: busqueda ? 'Nada coincide' : 'Aún no hay empresas',
-          texto: busqueda ? 'Prueba con otro nombre o correo.' : 'Cuando alguien se registre, aparece aquí.',
+          titulo: hayFiltro ? 'Nada coincide' : 'Aún no hay empresas',
+          texto: hayFiltro ? 'Prueba con otro filtro.' : 'Cuando alguien se registre, aparece aquí.',
         }}
         columnas={[
+          {
+            titulo: '#',
+            className: 'w-12',
+            celda: (fila) => visibles.findIndex((item) => item.id === fila.id) + 1,
+          },
           {
             titulo: 'Empresa',
             principal: true,
@@ -194,6 +242,18 @@ export function EmpresasOperador() {
       />
       <SuscripcionEmpresa empresa={suscripcion} alCerrar={() => setSuscripcion(null)} />
     </div>
+  )
+}
+
+function Filtro({ valor, alCambiar, opciones }: { valor: string; alCambiar: (valor: string) => void; opciones: [string, string][] }) {
+  return (
+    <select className="h-9 rounded-md border bg-background px-2 text-sm" value={valor} onChange={(evento) => alCambiar(evento.target.value)}>
+      {opciones.map(([id, texto]) => (
+        <option key={id} value={id}>
+          {texto}
+        </option>
+      ))}
+    </select>
   )
 }
 
