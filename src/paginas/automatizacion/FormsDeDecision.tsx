@@ -1,5 +1,7 @@
-import type { DatosPaso } from '@/api'
+import { useQuery } from '@tanstack/react-query'
+import { leerEstadoIa, type DatosPaso } from '@/api'
 import { cn } from '@/lib/utils'
+import { CLAVE_IA } from '../agente-ia/claves'
 import { Area, Nota, Numero, Seleccion } from './controles'
 import { SelectorAsesores } from './SelectorAsesores'
 import { porcentajeA } from '@/lib/editorPasos'
@@ -41,6 +43,46 @@ export function FormAsesor({ datos, poner, variables }: Props & { variables: str
       <Nota>
         Quien reciba el chat lo verá en su bandeja al instante, junto con un <b>resumen de lo que el cliente eligió y respondió</b>, para no
         empezar de cero.
+      </Nota>
+    </>
+  )
+}
+
+/** Paso «Pasar a la IA»: el flujo termina y un asistente sigue la charla. */
+export function FormIa({ datos, poner, variables }: Props & { variables: string[] }) {
+  const estado = useQuery({ queryKey: CLAVE_IA, queryFn: leerEstadoIa, staleTime: 60_000 })
+  const agentes = estado.data?.agentes ?? []
+  const elegido = Number(datos.id_agente) > 0 ? String(datos.id_agente) : ''
+  const apagado = elegido !== '' && agentes.some((a) => String(a.id) === elegido && !a.activo)
+  const ninguno = estado.isSuccess && !agentes.some((a) => a.activo)
+
+  return (
+    <>
+      <Seleccion
+        etiqueta="Asistente que sigue la charla"
+        valor={elegido}
+        alCambiar={(v) => poner({ id_agente: v ? Number(v) : null })}
+        opciones={[
+          { valor: '', etiqueta: 'El primero encendido' },
+          ...agentes.map((a) => ({ valor: String(a.id), etiqueta: a.activo ? a.nombre : `${a.nombre} (apagado)` })),
+        ]}
+        ayuda={apagado ? 'Ese asistente está apagado: atenderá el primero encendido.' : undefined}
+      />
+      <Area
+        etiqueta="Mensaje antes de pasar a la IA"
+        ayuda="Opcional. Después de este paso el flujo deja de responder y contesta el asistente."
+        valor={texto(datos, 'texto')}
+        alCambiar={(v) => poner({ texto: v })}
+        variables={variables}
+        max={4000}
+        opcional
+      />
+      {ninguno ? (
+        <Nota>No tienes ningún asistente encendido. Si llega aquí, el chat se queda con la persona que ya lo tenía.</Nota>
+      ) : null}
+      <Nota>
+        El asistente lee lo que el cliente ya respondió en el flujo y contesta su último mensaje. Si pide una persona, el chat vuelve con
+        quien lo tenía antes.
       </Nota>
     </>
   )

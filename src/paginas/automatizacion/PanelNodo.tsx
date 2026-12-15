@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import type { NodoRF } from './conversion'
 import { etiquetaTurnoGrupo } from '../asesores/tiposReparto'
 import { Area, Avanzado, FilaOpcion, Nota, Numero, Palabras, Pausa, Seleccion, SinRespuesta, SubirArchivo, Texto } from './controles'
-import { FormAsesor, FormDividir, FormTemperatura } from './FormsDeDecision'
+import { FormAsesor, FormDividir, FormIa, FormTemperatura } from './FormsDeDecision'
 import {
   LARGO_BOTON,
   LARGO_CUERPO,
@@ -39,7 +39,7 @@ type Props = {
   alEliminar: () => void
 }
 
-const ENVIA_MENSAJE = ['mensaje', 'catalogo', 'ubicacion', 'botones', 'lista', 'pregunta', 'formulario', 'asesor', 'fin']
+const ENVIA_MENSAJE = ['mensaje', 'catalogo', 'ubicacion', 'botones', 'lista', 'pregunta', 'formulario', 'asesor', 'ia', 'fin']
 const ESPERA_RESPUESTA = ['botones', 'lista', 'pregunta', 'formulario']
 const MAX_CAMPOS = 8
 
@@ -93,6 +93,7 @@ export function PanelNodo({ nodo, variables, alCambiar, alDuplicar, alEliminar }
         {tipo === 'temperatura' ? <FormTemperatura datos={datos} poner={poner} /> : null}
         {tipo === 'dividir' ? <FormDividir datos={datos} poner={poner} /> : null}
         {tipo === 'asesor' ? <FormAsesor datos={datos} poner={poner} variables={variables} /> : null}
+        {tipo === 'ia' ? <FormIa datos={datos} poner={poner} variables={variables} /> : null}
         {tipo === 'fin' ? (
           <Area
             etiqueta="Mensaje final"

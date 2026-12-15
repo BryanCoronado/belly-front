@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { FastForward, FileText, Headset, LoaderCircle, MapPin, Mic, RotateCcw, Send, Thermometer, Timer, Video, type LucideIcon } from 'lucide-react'
+import { FastForward, FileText, Headset, LoaderCircle, MapPin, Mic, RotateCcw, Send, Sparkles, Thermometer, Timer, Video, type LucideIcon } from 'lucide-react'
 import { simularFlujo, type DefinicionFlujo, type EstadoBot, type MensajeBot, type ResultadoSimulacion } from '@/api'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -68,6 +68,8 @@ export function Simulador({ definicion }: { definicion: DefinicionFlujo }) {
           agregar([{ de: 'aviso', texto: `El bot espera ${formatearSegundos(mensaje.segundos)} y luego sigue solo.` }])
         } else if (mensaje.tipo === 'asignar') {
           agregar([{ de: 'aviso', icono: Headset, texto: TEXTO_ASIGNACION[mensaje.modo] ?? TEXTO_ASIGNACION.mantener }])
+        } else if (mensaje.tipo === 'ia') {
+          agregar([{ de: 'aviso', icono: Sparkles, texto: 'El flujo termina y el asistente IA contesta el último mensaje del cliente.' }])
         } else if (mensaje.tipo === 'temperatura') {
           agregar([{ de: 'aviso', icono: Thermometer, texto: `Contacto marcado como ${NIVELES[mensaje.valor] ?? mensaje.valor}.` }])
         } else if (mensaje.tipo === 'recordatorio') {

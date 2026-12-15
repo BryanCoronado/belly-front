@@ -1363,6 +1363,7 @@ export type TipoPaso =
   | 'horario'
   | 'variable'
   | 'asesor'
+  | 'ia'
   | 'fin'
   | 'espera'
   | 'programado'
@@ -1436,6 +1437,7 @@ export type MensajeBot =
   | { tipo: 'botones'; texto: string; botones: { id: string; titulo: string }[] }
   | { tipo: 'lista'; texto: string; boton: string; opciones: { id: string; titulo: string; descripcion: string }[] }
   | { tipo: 'asignar'; modo: 'mantener' | 'elegir'; asesor_id: number }
+  | { tipo: 'ia'; id_agente: number | null }
   | { tipo: 'temperatura'; valor: 'frio' | 'tibio' | 'caliente' }
 
 export type EstadoBot = {
@@ -1476,6 +1478,30 @@ export async function guardarFlujo(
 
 export async function cambiarEstadoFlujo(id: number, activo: boolean, forzar = false): Promise<Flujo> {
   const datos = await solicitar(`${RUTA_FLUJOS}/${id}/estado`, { method: 'PUT', cuerpo: { activo, forzar }, conToken: true })
+  return datos.data as Flujo
+}
+
+export type PlantillaFlujo = {
+  clave: string
+  nombre: string
+  descripcion: string
+  categoria: string
+  pasos: number
+  mensajes: number
+  usa_ia: boolean
+  usa_turnos: boolean
+  definicion: DefinicionFlujo
+}
+
+export type LibreriaFlujos = { categorias: Record<string, string>; plantillas: PlantillaFlujo[] }
+
+export async function leerPlantillasFlujo(): Promise<LibreriaFlujos> {
+  const datos = await solicitar(`${RUTA_FLUJOS}/plantillas`, { method: 'GET', conToken: true })
+  return datos.data as LibreriaFlujos
+}
+
+export async function usarPlantillaFlujo(clave: string, nombre: string): Promise<Flujo> {
+  const datos = await solicitar(`${RUTA_FLUJOS}/plantillas/${clave}`, { method: 'POST', cuerpo: { nombre }, conToken: true })
   return datos.data as Flujo
 }
 

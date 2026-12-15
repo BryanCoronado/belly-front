@@ -13,6 +13,7 @@
   MousePointerClick,
   BookImage,
   Shuffle,
+  Sparkles,
   Tag,
   Thermometer,
   Zap,
@@ -157,6 +158,14 @@ export const META: Record<TipoPaso, MetaPaso> = {
     cabecera: 'bg-fuchsia-500 text-white',
     suave: 'bg-fuchsia-100 text-fuchsia-700',
   },
+  ia: {
+    titulo: 'Pasar a la IA',
+    descripcion: 'El flujo se detiene y sigue tu asistente IA',
+    icono: Sparkles,
+    color: '#9333ea',
+    cabecera: 'bg-purple-600 text-white',
+    suave: 'bg-purple-100 text-purple-700',
+  },
   temperatura: {
     titulo: 'Marcar interés',
     descripcion: 'Marca al contacto como frío, tibio o caliente',
@@ -189,12 +198,12 @@ export const GRUPOS_PASOS: { titulo: string; pasos: TipoPaso[] }[] = [
   { titulo: 'Preguntar', pasos: ['botones', 'lista', 'pregunta', 'formulario'] },
   { titulo: 'Lógica', pasos: ['condicion', 'horario', 'espera', 'variable', 'dividir'] },
   { titulo: 'Contacto', pasos: ['temperatura'] },
-  { titulo: 'Terminar', pasos: ['asesor', 'fin'] },
+  { titulo: 'Terminar', pasos: ['asesor', 'ia', 'fin'] },
 ]
 
 /** En Ahorro: primero lo barato, lo que gasta más abajo. */
 export const GRUPOS_PASOS_AHORRO: { titulo: string; pasos: TipoPaso[] }[] = [
-  { titulo: 'Barato (1 mensaje)', pasos: ['formulario', 'botones', 'lista', 'asesor'] },
+  { titulo: 'Barato (1 mensaje)', pasos: ['formulario', 'botones', 'lista', 'asesor', 'ia'] },
   { titulo: 'También sirve', pasos: ['mensaje', 'catalogo', 'programado', 'fin', 'ubicacion'] },
   { titulo: 'Gasta más (1 por campo)', pasos: ['pregunta'] },
   { titulo: 'Lógica', pasos: ['condicion', 'horario', 'espera', 'variable', 'dividir'] },
@@ -220,6 +229,7 @@ export const PASOS_AGREGABLES: TipoPaso[] = [
   'dividir',
   'temperatura',
   'asesor',
+  'ia',
   'fin',
 ]
 
@@ -346,6 +356,8 @@ export function datosIniciales(tipo: TipoPaso): DatosPaso {
       return { porcentaje_a: 50 }
     case 'asesor':
       return { texto: 'Te paso con {{asesor}}, en breve te atiende. 🙌', asignar: 'mantener', asesor_id: 0 }
+    case 'ia':
+      return { texto: '', id_agente: null }
     case 'fin':
       return { texto: '¡Gracias por escribirnos! 💚' }
     case 'horario':
@@ -486,6 +498,8 @@ export function resumenPaso(tipo: TipoPaso, datos: DatosPaso): string {
         : texto(datos, 'texto') || 'Escribe el mensaje…'
     case 'asesor':
       return `${resumenAsignacion(datos)}\n${texto(datos, 'texto') || 'Sin mensaje'}`
+    case 'ia':
+      return Number(datos.id_agente) > 0 ? 'Sigue el asistente elegido' : 'Sigue el primer asistente encendido'
     case 'temperatura': {
       const nivel = TEMPERATURAS.find((t) => t.valor === datos.valor)
       return nivel ? `${nivel.emoji} Marca al contacto como ${nivel.etiqueta.toLowerCase()}` : 'Elige qué tan interesado está…'
@@ -516,6 +530,7 @@ export const PASOS_QUE_MANDAN: TipoPaso[] = [
   'formulario',
   'ubicacion',
   'asesor',
+  'ia',
   'fin',
   'programado',
 ]

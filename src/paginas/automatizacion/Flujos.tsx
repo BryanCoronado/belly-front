@@ -1,14 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, ClipboardList, Copy, LoaderCircle, MessagesSquare, Plus, Trash2, Workflow } from 'lucide-react'
+import { Bot, Check, Clock, ClipboardList, Copy, LoaderCircle, MessagesSquare, Plus, Sparkles, Trash2, Workflow } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   cambiarEstadoFlujo,
   crearFlujo,
   duplicarFlujo,
   eliminarFlujo,
-  guardarFlujo,
+  leerPlantillasFlujo,
   listarFlujos,
+  usarPlantillaFlujo,
   type ResumenFlujo,
 } from '@/api'
 import { CabeceraPagina } from '@/components/CabeceraPagina'
@@ -21,7 +22,8 @@ import { avisoError, avisoExito } from '@/lib/avisos'
 import { useModoAhorro } from '@/lib/modo-ahorro'
 import { cn } from '@/lib/utils'
 import { TOPE_AHORRO } from './tipos'
-import { PLANTILLAS, type PlantillaFlujo } from './plantillas'
+
+const EN_BLANCO = 'blanco'
 
 const CLAVE = ['flujos']
 
@@ -271,91 +273,125 @@ function DialogoNuevo({ abierto, alCerrar }: { abierto: boolean; alCerrar: () =>
   const navegar = useNavigate()
   const [nombre, setNombre] = useState('')
   const [descripcion, setDescripcion] = useState('')
-  const [plantilla, setPlantilla] = useState<PlantillaFlujo['id']>('ahorro')
+  const [plantilla, setPlantilla] = useState(EN_BLANCO)
+  const [categoria, setCategoria] = useState('todas')
+  const libreria = useQuery({ queryKey: ['flujos', 'plantillas'], queryFn: leerPlantillasFlujo, enabled: abierto, staleTime: 300_000 })
+  const plantillas = libreria.data?.plantillas ?? []
+  const visibles = categoria === 'todas' ? plantillas : plantillas.filter((p) => p.categoria === categoria)
+  const elegida = plantillas.find((p) => p.clave === plantilla)
 
   const crear = useMutation({
-    mutationFn: async () => {
-      const elegida = PLANTILLAS.find((p) => p.id === plantilla)
-      const nuevo = await crearFlujo(nombre.trim(), descripcion.trim())
-      if (elegida?.definicion) {
-        await guardarFlujo(nuevo.id, { definicion: elegida.definicion })
-      }
-      return nuevo
-    },
+    mutationFn: () =>
+      plantilla === EN_BLANCO ? crearFlujo(nombre.trim(), descripcion.trim()) : usarPlantillaFlujo(plantilla, nombre.trim()),
     onSuccess: (nuevo) => {
       void consultas.invalidateQueries({ queryKey: CLAVE })
       alCerrar()
       setNombre('')
       setDescripcion('')
+      setPlantilla(EN_BLANCO)
       navegar(`/automatizacion/${nuevo.id}`)
     },
     onError: (error) => avisoError(error, 'No se pudo crear el flujo'),
   })
 
+  const nombreValido = nombre.trim().length >= 2 || (plantilla !== EN_BLANCO && nombre.trim() === '')
+
   const enviar = (e: FormEvent) => {
     e.preventDefault()
-    if (nombre.trim().length >= 2) {
+    if (nombreValido) {
       crear.mutate()
     }
   }
 
   return (
     <Dialog open={abierto} onOpenChange={(v) => (v ? undefined : alCerrar())}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-2xl">
         <form onSubmit={enviar} className="grid gap-5">
           <DialogHeader>
             <DialogTitle>Nuevo flujo</DialogTitle>
-            <DialogDescription>Ponle un nombre y elige con qué quieres empezar. Después lo podrás cambiar todo.</DialogDescription>
+            <DialogDescription>
+              Elige una plantilla de la librería o empieza de cero. Se crea apagado para que cambies los textos antes de encenderlo.
+            </DialogDescription>
           </DialogHeader>
 
-          <Campo etiqueta="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Bienvenida" maxLength={120} autoFocus />
           <Campo
-            etiqueta="Descripción"
-            opcional
-            value={descripcion}
-            onChange={(e) => setDescripcion(e.target.value)}
-            placeholder="Para qué sirve este flujo"
-            maxLength={255}
+            etiqueta="Nombre"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder={elegida?.nombre ?? 'Ej: Bienvenida'}
+            maxLength={120}
+            autoFocus
           />
+          {plantilla === EN_BLANCO ? (
+            <Campo
+              etiqueta="Descripción"
+              opcional
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              placeholder="Para qué sirve este flujo"
+              maxLength={255}
+            />
+          ) : null}
 
           <div className="grid gap-2">
-            <p className="text-sm font-medium">Punto de partida</p>
-            <div className="grid gap-2">
-              {PLANTILLAS.map((p) => {
-                const elegido = p.id === plantilla
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPlantilla(p.id)}
-                    className={cn(
-                      'flex items-start gap-3 rounded-lg border p-3 text-left transition-colors',
-                      elegido ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-muted/60',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border',
-                        elegido ? 'border-emerald-500 bg-emerald-500 text-white' : 'bg-white',
-                      )}
-                    >
-                      {elegido ? <Check className="size-3" /> : null}
-                    </span>
-                    <span>
-                      <span className="block text-sm font-medium">{p.titulo}</span>
-                      <span className="block text-xs text-muted-foreground">{p.descripcion}</span>
-                    </span>
-                  </button>
-                )
-              })}
+            <p className="text-sm font-medium">Librería de plantillas</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[['todas', 'Todas'] as const, ...Object.entries(libreria.data?.categorias ?? {})].map(([clave, etiqueta]) => (
+                <button
+                  key={clave}
+                  type="button"
+                  onClick={() => setCategoria(clave)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                    categoria === clave ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted/60',
+                  )}
+                >
+                  {etiqueta}
+                </button>
+              ))}
             </div>
+            <div className="grid max-h-[46vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              <OpcionPlantilla
+                elegido={plantilla === EN_BLANCO}
+                titulo="Empezar de cero"
+                descripcion="Un saludo sencillo para que lo armes a tu manera."
+                alElegir={() => setPlantilla(EN_BLANCO)}
+              />
+              {libreria.isPending
+                ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)
+                : visibles.map((p) => (
+                    <OpcionPlantilla
+                      key={p.clave}
+                      elegido={p.clave === plantilla}
+                      titulo={p.nombre}
+                      descripcion={p.descripcion}
+                      alElegir={() => setPlantilla(p.clave)}
+                      etiquetas={
+                        <>
+                          <span className="rounded-full bg-zinc-100 px-1.5 py-0.5">~{p.mensajes} mensajes</span>
+                          {p.usa_ia ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-1.5 py-0.5 text-purple-700">
+                              <Sparkles className="size-3" /> Usa IA
+                            </span>
+                          ) : null}
+                          {p.usa_turnos ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-1.5 py-0.5 text-teal-700">
+                              <Clock className="size-3" /> Usa turnos
+                            </span>
+                          ) : null}
+                        </>
+                      }
+                    />
+                  ))}
+            </div>
+            {libreria.isError ? <p className="text-xs text-rose-600">No se pudo cargar la librería. Puedes empezar de cero.</p> : null}
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={alCerrar}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={crear.isPending || nombre.trim().length < 2}>
+            <Button type="submit" disabled={crear.isPending || !nombreValido}>
               {crear.isPending ? <LoaderCircle className="animate-spin" /> : null}
               Crear y abrir
             </Button>
@@ -363,5 +399,44 @@ function DialogoNuevo({ abierto, alCerrar }: { abierto: boolean; alCerrar: () =>
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function OpcionPlantilla({
+  elegido,
+  titulo,
+  descripcion,
+  etiquetas,
+  alElegir,
+}: {
+  elegido: boolean
+  titulo: string
+  descripcion: string
+  etiquetas?: ReactNode
+  alElegir: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={alElegir}
+      className={cn(
+        'flex items-start gap-3 rounded-lg border p-3 text-left transition-colors',
+        elegido ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'hover:bg-muted/60',
+      )}
+    >
+      <span
+        className={cn(
+          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border',
+          elegido ? 'border-emerald-500 bg-emerald-500 text-white' : 'bg-white',
+        )}
+      >
+        {elegido ? <Check className="size-3" /> : null}
+      </span>
+      <span className="grid gap-1">
+        <span className="block text-sm font-medium">{titulo}</span>
+        <span className="block text-xs text-muted-foreground">{descripcion}</span>
+        {etiquetas ? <span className="flex flex-wrap gap-1 text-[11px] font-medium text-zinc-600">{etiquetas}</span> : null}
+      </span>
+    </button>
   )
 }
