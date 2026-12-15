@@ -665,9 +665,8 @@ export function ItemChat({ chat, activo, alElegir, alEliminado, detalle }: Props
           <DialogHeader>
             <DialogTitle>¿Eliminar este chat?</DialogTitle>
             <DialogDescription>
-              {puede(PERMISO_CLIENTES, 'acc_eliminar') && chat.id_cliente
-                ? 'Se borran el chat, sus mensajes y el cliente. No se puede deshacer.'
-                : 'Se borran el chat y sus mensajes. No se puede deshacer.'}
+              Se borran para siempre el chat, sus mensajes y el cliente con todo lo suyo: etiquetas, citas, pedidos y otros chats de ese
+              número. No se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
