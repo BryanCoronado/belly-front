@@ -6,11 +6,9 @@ import { useColumnasAplica } from './columnas-aplica'
 
 const MAX_FILAS = 200
 
-const EJEMPLOS: Record<string, string> = { anio: '2016-2022', marca: 'Toyota', modelo: 'Hilux', motor: '2GD', vin: 'MR0HA3CD10' }
-
 /**
- * A qué le sirve el producto. El asistente IA solo lo ofrece si calza con los datos del cliente.
- * Cada fila es una combinación: «Toyota · Hilux · 2016-2022». Varias opciones con «/»: «Hilux / Fortuner».
+ * A qué le sirve el producto. El asistente solo lo ofrece si calza con los datos del cliente.
+ * Las columnas son los datos que definiste en el asistente. Varias opciones en una celda, separadas con «/».
  */
 export function AplicaA({ valor, alCambiar }: { valor: Record<string, string>[]; alCambiar: (filas: Record<string, string>[]) => void }) {
   const columnas = useColumnasAplica()
@@ -20,7 +18,7 @@ export function AplicaA({ valor, alCambiar }: { valor: Record<string, string>[];
       <p className="text-xs text-muted-foreground">Tiene {valor.length} combinaciones guardadas. Para editarlas, configura los datos en el asistente IA.</p>
     ) : (
       <p className="rounded-lg bg-zinc-50 p-3 text-xs text-muted-foreground">
-        Para indicar a qué le sirve (marca, modelo, año, talla…), primero elige esos datos en{' '}
+        Para indicar a qué le sirve, primero define esos datos en{' '}
         <Link to="/agente-ia" className="font-medium text-foreground underline">
           Asistente IA › Herramientas
         </Link>
@@ -41,7 +39,7 @@ export function AplicaA({ valor, alCambiar }: { valor: Record<string, string>[];
                 key={c.clave}
                 value={fila[c.clave] ?? ''}
                 maxLength={120}
-                placeholder={i === 0 ? `${c.etiqueta}${EJEMPLOS[c.clave] ? ` (${EJEMPLOS[c.clave]})` : ''}` : c.etiqueta}
+                placeholder={c.etiqueta}
                 onChange={(e) => poner(i, c.clave, e.target.value)}
                 className="h-9"
                 aria-label={c.etiqueta}

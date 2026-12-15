@@ -30,7 +30,7 @@ const CLAVE_PENDIENTES = ['ia-pendientes']
 
 const ESTADOS: Record<EstadoPendienteIa, string> = { pendiente: 'Por registrar', registrado: 'Registrados', descartado: 'Descartados' }
 
-const EJEMPLO_BASE: Record<string, string> = { placa: 'ABC123', vin: 'MR0HA3CD101234567', marca: 'Toyota', modelo: 'Hilux', anio: '2019', motor: '2.4' }
+const EJEMPLO_BASE: Record<string, string> = { codigo: 'ABC123', nombre: 'Ejemplo' }
 
 const etiquetaDe = (campos: CampoIa[], clave: string) => campos.find((c) => c.clave === clave)?.etiqueta ?? clave.charAt(0).toUpperCase() + clave.slice(1).replaceAll('_', ' ')
 
@@ -48,7 +48,7 @@ function Datos({ datos, campos }: { datos: Record<string, string>; campos: Campo
   )
 }
 
-/** Base con la que el asistente identifica al cliente (placa → vehículo…) y lo que encontró sin registrar. */
+/** Base con la que el asistente identifica lo que busca el cliente, y lo que encontró sin registrar. */
 export function BaseReferencias({ campos, pendientes }: { campos: CampoIa[]; pendientes: number }) {
   const [pestana, setPestana] = useState<'pendientes' | 'base'>(pendientes > 0 ? 'pendientes' : 'base')
   const identificadores = campos.filter((c) => c.tipo === 'identificador')
@@ -275,7 +275,7 @@ function Base({ campos }: { campos: CampoIa[] }) {
               setBusqueda(e.target.value)
               setPagina(1)
             }}
-            placeholder="Buscar por placa, VIN, modelo…"
+            placeholder="Buscar en la base…"
             className="h-9 pl-8"
           />
         </div>

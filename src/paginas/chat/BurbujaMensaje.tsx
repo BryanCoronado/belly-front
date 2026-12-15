@@ -2,6 +2,7 @@ import { Bot, Clock3, FileText, LayoutTemplate, MapPin, Reply, X } from 'lucide-
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { MensajeChat } from '@/api'
+import { PERMISO_DOCUMENTOS, PERMISO_IMAGENES, PERMISO_VIDEOS, usePermisos } from '@/lib/permisos'
 import { cn } from '@/lib/utils'
 import { leerSesion } from '@/sesion'
 import { errorDeMensaje, MarcaFalloWhatsapp } from './FalloWhatsapp'
@@ -168,13 +169,31 @@ function textoCita(mensaje: MensajeChat): string {
 
 function Contenido({ mensaje, entrante, espacioHora }: { mensaje: MensajeChat; entrante: boolean; espacioHora: string | null }) {
   const [ampliada, setAmpliada] = useState<string | null>(null)
+  const { puede } = usePermisos()
   const url = mensaje.media_url ?? ''
   const tipo = mensaje.media_type ?? ''
+  const bloqueado =
+    (tipo === 'image' || tipo === 'sticker') && !puede(PERMISO_IMAGENES)
+      ? 'imagen'
+      : tipo === 'video' && !puede(PERMISO_VIDEOS)
+        ? 'video'
+        : tipo === 'document' && !puede(PERMISO_DOCUMENTOS)
+          ? 'documento'
+          : null
   const { caption, nombreArchivo, esSoloMarcador } = interpretarTexto(mensaje.mensaje)
   const esImagen =
     tipo === 'image' ||
     tipo === 'sticker' ||
     (tipo === 'document' && esArchivoImagen(url, nombreArchivo, caption))
+
+  if (bloqueado) {
+    return (
+      <p className={cn('px-1.5 text-[13px] text-[var(--wa-muted)]', espacioHora && 'pb-1')}>
+        Sin permiso para ver este {bloqueado}
+        {espacioHora ? <span className={cn('inline-block h-3 align-middle', espacioHora)} aria-hidden /> : null}
+      </p>
+    )
+  }
 
   return (
     <>

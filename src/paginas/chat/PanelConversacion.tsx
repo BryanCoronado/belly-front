@@ -20,6 +20,7 @@ import {
   archivarChat,
   enviarMensaje,
   leerConversacion,
+  leerEstadoIa,
   leerMensajes,
   retirarChatIa,
   type ConversacionChat,
@@ -37,6 +38,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { avisoError, avisoExito, avisoInfo } from '@/lib/avisos'
 import { useModulosPlan } from '@/lib/modulosPlan'
+import { PERMISO_CHAT, PERMISO_PLANTILLAS, usePermisos } from '@/lib/permisos'
+import { CLAVE_IA } from '../agente-ia/claves'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
 import { leerSesion } from '@/sesion'
 import { useAvisos } from '@/hooks/use-avisos'
@@ -81,6 +84,16 @@ export function PanelConversacion({
   const [dialogo, setDialogo] = useState<'plantilla' | 'finalizar' | 'delegar_ia' | null>(null)
   const modulos = useModulosPlan()
   const conIa = modulos?.ia !== false
+  const { puede } = usePermisos()
+  const puedeVer = puede(PERMISO_CHAT)
+  const puedePlantilla = puede(PERMISO_PLANTILLAS)
+  const agentesIa = useQuery({
+    queryKey: CLAVE_IA,
+    queryFn: leerEstadoIa,
+    enabled: conIa && !supervision,
+    staleTime: 60_000,
+  })
+  const hayAgenteEncendido = (agentesIa.data?.agentes ?? []).some((agente) => agente.activo)
   const [perfilAbierto, setPerfilAbierto] = useState(false)
   const [cita, setCita] = useState<CitaRedactor | null>(null)
   const prefs = useAvisos()
@@ -90,11 +103,13 @@ export function PanelConversacion({
   const conversacion = useQuery({
     queryKey: ['conversacion', idConversacion],
     queryFn: () => leerConversacion(idConversacion),
+    enabled: puedeVer,
     placeholderData: () => chatEnListas(consultas, idConversacion),
   })
   const mensajes = useQuery({
     queryKey: claveMensajes,
     queryFn: () => leerMensajes(idConversacion),
+    enabled: puedeVer,
     refetchInterval: supervision ? 4_000 : false,
   })
 
@@ -221,6 +236,14 @@ export function PanelConversacion({
         ? 'Solo plantillas · ventana de 24 h cerrada'
         : null
 
+  if (!puedeVer) {
+    return (
+      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">
+        No tienes permiso para ver este chat.
+      </div>
+    )
+  }
+
   return (
     <div className={cn('flex h-full min-h-0 min-w-0', className)}>
     <section className="chat-wa-fondo flex h-full min-h-0 min-w-0 flex-1 flex-col">
@@ -275,9 +298,11 @@ export function PanelConversacion({
                   <ChevronDown className="size-4 shrink-0 text-[var(--wa-icono)]" />
                 </button>
               ) : null}
-              <BotonCabecera titulo="Enviar plantilla" onClick={() => setDialogo('plantilla')}>
-                <IconoPlantilla className="size-6" />
-              </BotonCabecera>
+              {puedePlantilla ? (
+                <BotonCabecera titulo="Enviar plantilla" onClick={() => setDialogo('plantilla')}>
+                  <IconoPlantilla className="size-6" />
+                </BotonCabecera>
+              ) : null}
               {telefono ? (
                 <a
                   href={`tel:+${telefono}`}
@@ -298,7 +323,7 @@ export function PanelConversacion({
               >
                 <IconoBuscar className="size-[22px]" />
               </BotonCabecera>
-              {conIa && !finalizada && !supervision ? (
+              {conIa && hayAgenteEncendido && !finalizada && !supervision ? (
                 iaActiva ? (
                   <button
                     type="button"
@@ -354,10 +379,12 @@ export function PanelConversacion({
                       Datos del cliente
                     </DropdownMenuItem>
                   ) : null}
-                  <DropdownMenuItem onClick={() => setDialogo('plantilla')}>
-                    <FileText />
-                    Enviar plantilla
-                  </DropdownMenuItem>
+                  {puedePlantilla ? (
+                    <DropdownMenuItem onClick={() => setDialogo('plantilla')}>
+                      <FileText />
+                      Enviar plantilla
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem
                     onClick={() => {
                       const queda = alternarSilencio(idConversacion)
@@ -373,7 +400,7 @@ export function PanelConversacion({
                       {archivado ? 'Desarchivar' : 'Archivar chat'}
                     </DropdownMenuItem>
                   ) : null}
-                  {conIa && !finalizada ? (
+                  {conIa && hayAgenteEncendido && !finalizada ? (
                     iaActiva ? (
                       <DropdownMenuItem onClick={() => retirarIa.mutate()} disabled={retirarIa.isPending}>
                         <UserRound />

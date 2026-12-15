@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { leerConversacion } from '@/api'
 import { useGuia } from '@/guia/useGuia'
+import { PERMISO_CHAT, usePermisos } from '@/lib/permisos'
 import { cn } from '@/lib/utils'
 import { ListaChats, type ModoListaChats } from './ListaChats'
 import { PanelConversacion } from './PanelConversacion'
@@ -14,12 +15,14 @@ export function Chats() {
   const seleccionado = Number(parametros.get('c')) || null
   const marca = parametros.get('m')
   const modo: ModoListaChats = marca && /^\d+$/.test(marca) ? Number(marca) : 'tuyo'
+  const { puede, listo } = usePermisos()
+  const puedeVer = puede(PERMISO_CHAT)
   useGuia('chats')
 
   const detalle = useQuery({
     queryKey: ['conversacion', seleccionado],
     queryFn: () => leerConversacion(seleccionado!),
-    enabled: seleccionado !== null,
+    enabled: seleccionado !== null && puedeVer,
   })
   const modoIaVisual = typeof modo === 'number' || iaAtiende(detalle.data)
   const colorAgente = iaAtiende(detalle.data) ? colorAsistenteChat(detalle.data) : undefined
@@ -41,6 +44,14 @@ export function Chats() {
     setParametros(p)
   }
 
+  if (listo && !puedeVer) {
+    return (
+      <div className="flex min-h-0 flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
+        No tienes permiso para ver los chats.
+      </div>
+    )
+  }
+
   return (
     <div
       className={cn(
@@ -54,6 +65,13 @@ export function Chats() {
         alCambiarModo={cambiarModo}
         seleccionado={seleccionado}
         alSeleccionar={(chat) => elegirChat(chat.id)}
+        alEliminarChat={(id) => {
+          if (seleccionado === id) {
+            const p = new URLSearchParams(parametros)
+            p.delete('c')
+            setParametros(p)
+          }
+        }}
         className={cn('flex w-full min-h-0 md:w-[40%] md:min-w-[340px] md:shrink-0 xl:w-[30%]', seleccionado && 'hidden md:flex')}
       />
       {seleccionado ? (

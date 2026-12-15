@@ -33,6 +33,7 @@ import {
 import { type StickerTienda } from '@/api'
 import { avisoError } from '@/lib/avisos'
 import { useModoAhorro } from '@/lib/modo-ahorro'
+import { PERMISO_CAMARA, PERMISO_DOCUMENTOS, PERMISO_IMAGENES, PERMISO_VIDEOS, usePermisos } from '@/lib/permisos'
 import { FormularioRespuesta } from '@/paginas/plantillas/FormularioRespuesta'
 import { ListaProductosCatalogo } from '@/paginas/catalogo/SelectorCatalogo'
 import { CapturaCamara } from './CapturaCamara'
@@ -111,6 +112,11 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
   const [catalogoAbierto, setCatalogoAbierto] = useState(false)
   const consultas = useQueryClient()
   const { ahorro } = useModoAhorro()
+  const { puede } = usePermisos()
+  const puedeImagen = puede(PERMISO_IMAGENES)
+  const puedeVideo = puede(PERMISO_VIDEOS)
+  const puedeDocumento = puede(PERMISO_DOCUMENTOS)
+  const puedeCamara = puede(PERMISO_CAMARA)
   const campo = useRef<HTMLTextAreaElement>(null)
   const selector = useRef<HTMLInputElement>(null)
   const acepta = useRef('image/*')
@@ -480,26 +486,32 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
             <IconoAdjuntar className="size-6" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="w-56">
-            <DropdownMenuItem onClick={() => abrirSelector('image/*')}>
-              <ImagePlus /> Foto de galería
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setCamara('foto')}>
-              <Camera /> Tomar foto
-            </DropdownMenuItem>
-            {ahorro ? null : (
+            {puedeImagen ? (
+              <DropdownMenuItem onClick={() => abrirSelector('image/*')}>
+                <ImagePlus /> Foto de galería
+              </DropdownMenuItem>
+            ) : null}
+            {puedeCamara ? (
+              <DropdownMenuItem onClick={() => setCamara('foto')}>
+                <Camera /> Tomar foto
+              </DropdownMenuItem>
+            ) : null}
+            {ahorro || !puedeVideo ? null : (
               <DropdownMenuItem onClick={() => abrirSelector('video/*')}>
                 <Video /> Video de galería
               </DropdownMenuItem>
             )}
-            {ahorro ? null : (
+            {ahorro || !puedeCamara || !puedeVideo ? null : (
               <DropdownMenuItem onClick={() => setCamara('video')}>
                 <Video /> Grabar video
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onClick={() => abrirSelector('.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt')}>
-              <FileText /> Documento
-            </DropdownMenuItem>
-            {ahorro ? null : (
+            {puedeDocumento ? (
+              <DropdownMenuItem onClick={() => abrirSelector('.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt')}>
+                <FileText /> Documento
+              </DropdownMenuItem>
+            ) : null}
+            {ahorro || !puedeImagen ? null : (
               <DropdownMenuItem onClick={() => abrirSelector('image/webp,.webp', 'sticker')}>
                 <Sticker /> Sticker (WebP)
               </DropdownMenuItem>

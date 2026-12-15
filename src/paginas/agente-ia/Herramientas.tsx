@@ -30,8 +30,6 @@ const TIPOS: Record<TipoCampoIa, string> = {
 const FORMATOS: Record<FormatoCampoIa, string> = {
   texto: 'Texto',
   numero: 'Número',
-  placa: 'Placa',
-  vin: 'VIN (17 caracteres)',
 }
 
 const CLASE_SELECT =
@@ -203,7 +201,7 @@ export function Herramientas({ valor, modo, plantillas, alCambiar, alCambiarModo
               <span>
                 <span className="block text-sm font-semibold">Pedir un dato al cliente antes de ofrecer (opcional)</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Para negocios donde lo que sirve depende del cliente: placa o modelo del vehículo, talla, medida… Sin datos, busca por lo que el cliente escriba.
+                  Si lo que ofreces depende de un dato del cliente (talla, código, medida), pídelo aquí. Si no pones ninguno, busca por lo que el cliente escriba.
                 </span>
               </span>
               <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -236,7 +234,7 @@ export function Herramientas({ valor, modo, plantillas, alCambiar, alCambiarModo
                             </option>
                           ))}
                         </select>
-                        <select value={campo.formato} onChange={(e) => ponerCampo(i, { formato: e.target.value as FormatoCampoIa })} className={CLASE_SELECT} aria-label="Formato">
+                        <select value={campo.formato === 'texto' || campo.formato === 'numero' ? campo.formato : 'texto'} onChange={(e) => ponerCampo(i, { formato: e.target.value as FormatoCampoIa })} className={CLASE_SELECT} aria-label="Formato">
                           {(Object.keys(FORMATOS) as FormatoCampoIa[]).map((f) => (
                             <option key={f} value={f}>
                               {FORMATOS[f]}
@@ -272,7 +270,7 @@ export function Herramientas({ valor, modo, plantillas, alCambiar, alCambiarModo
               ) : null}
               <p className="text-xs text-muted-foreground">
                 «Compararlo con Aplica a» usa lo que pusiste en «Aplica a» de cada producto. «Buscarlo en mi Base de referencias» sirve cuando el cliente da un código
-                (placa, DNI…) y tú tienes un Excel que lo relaciona con sus datos.
+                y tú tienes un Excel que lo relaciona con sus datos.
               </p>
               <Button
                 type="button"

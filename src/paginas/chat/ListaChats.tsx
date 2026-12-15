@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, Bell, BellOff, Clock3, LayoutDashboard, ListFilter, MessageCircle, MessagesSquare, Plus, Sparkles, X } from 'lucide-react'
+import { Archive, ArrowLeft, Bell, BellOff, Clock3, LayoutDashboard, ListFilter, MessageCircle, MessagesSquare, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { archivarChat, leerChats, leerChatsIa, leerContadoresChat, leerEstadoIa, type BandejaChat, type ConversacionChat, type FiltrosChat } from '@/api'
+import { actualizarClienteCrm, archivarChat, eliminarChat, guardarAjusteCrm, leerChats, leerChatsIa, leerContadoresChat, leerEstadoIa, type BandejaChat, type ConversacionChat, type EtiquetaCliente, type FiltrosChat } from '@/api'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { avisoError, avisoInfo } from '@/lib/avisos'
 import { useModulosPlan } from '@/lib/modulosPlan'
 import { alternarSilencio, chatSilenciado } from '@/lib/preferencias-aviso'
@@ -19,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { PERMISO_CHAT, PERMISO_CLIENTES, usePermisos } from '@/lib/permisos'
 import { esAdministrador, leerSesion } from '@/sesion'
 import { useAjustesCrm } from '../clientes/crm'
 import { fechaLista, leerFecha, nombreContacto, vistaPrevia } from './formato'
@@ -48,10 +51,11 @@ type Props = {
   alCambiarModo?: (modo: ModoListaChats) => void
   seleccionado: number | null
   alSeleccionar: (chat: ConversacionChat) => void
+  alEliminarChat?: (id: number) => void
   className?: string
 }
 
-export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSeleccionar, className }: Props) {
+export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSeleccionar, alEliminarChat, className }: Props) {
   const navegar = useNavigate()
   const admin = esAdministrador(leerSesion()?.usuario)
   const conIaPlan = useModulosPlan()?.ia !== false
@@ -294,6 +298,26 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
 
         {enArchivados || enModoIa ? null : (
           <div className="flex items-center gap-2 overflow-x-auto" data-tour="bandejas-chat">
+            {(ajustes.data?.etiquetas ?? []).map((etiqueta) => {
+              const activa = filtros.id_etiqueta_cliente === etiqueta.id
+              return (
+                <button
+                  key={etiqueta.id}
+                  type="button"
+                  onClick={() => setFiltros({ ...filtros, id_etiqueta_cliente: activa ? null : etiqueta.id })}
+                  className={cn(
+                    'flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[14px] transition-colors',
+                    activa
+                      ? 'border-transparent font-medium text-white'
+                      : 'border-[var(--wa-chip-borde)] text-[var(--wa-icono)] hover:bg-black/[0.04]',
+                  )}
+                  style={activa ? { backgroundColor: etiqueta.color || '#64748b' } : undefined}
+                >
+                  <span className="size-2.5 rounded-full" style={{ backgroundColor: activa ? '#fff' : etiqueta.color || '#64748b' }} />
+                  {etiqueta.nombre}
+                </button>
+              )
+            })}
             {BANDEJAS.map((opcion) => (
               <button
                 key={opcion.id}
@@ -349,7 +373,13 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
         ) : datosLista?.length ? (
           <ul>
             {datosLista.map((chat) => (
-              <ItemChat key={chat.id} chat={chat} activo={chat.id === seleccionado} alElegir={() => alSeleccionar(chat)} />
+              <ItemChat
+                key={chat.id}
+                chat={chat}
+                activo={chat.id === seleccionado}
+                alElegir={() => alSeleccionar(chat)}
+                alEliminado={() => alEliminarChat?.(chat.id)}
+              />
             ))}
           </ul>
         ) : (
@@ -364,10 +394,14 @@ export function ListaChats({ modo = 'tuyo', alCambiarModo, seleccionado, alSelec
   )
 }
 
-type PropsItem = { chat: ConversacionChat; activo: boolean; alElegir: () => void; detalle?: ReactNode }
+const COLORES_ETIQUETA = ['#e11d48', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#64748b']
 
-export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
+type PropsItem = { chat: ConversacionChat; activo: boolean; alElegir: () => void; alEliminado?: () => void; detalle?: ReactNode }
+
+export function ItemChat({ chat, activo, alElegir, alEliminado, detalle }: PropsItem) {
   const consultas = useQueryClient()
+  const { puede } = usePermisos()
+  const ajustes = useAjustesCrm()
   const nombre = nombreContacto(chat)
   const noLeidos = Number(chat.mensajes_no_leidos) || 0
   const espera = chat.id_estado !== 2 && chat.ultimo_mensaje_contesta === 'cliente' ? tiempoEspera(chat.ultimo_mensaje_fecha) : null
@@ -377,6 +411,13 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
   const silenciado = chatSilenciado(chat.id)
   const conIa = iaAtiende(chat)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [confirmar, setConfirmar] = useState(false)
+  const [nueva, setNueva] = useState('')
+  const [colorNueva, setColorNueva] = useState(COLORES_ETIQUETA[0])
+  const puedeArchivar = puede(PERMISO_CHAT, 'acc_actualizar')
+  const puedeBorrar = puede(PERMISO_CHAT, 'acc_eliminar')
+  const puedeEtiquetar = puede(PERMISO_CLIENTES, 'acc_actualizar') && Boolean(chat.id_cliente)
+  const etiquetasChat = chat.etiquetas ?? []
 
   const archivar = useMutation({
     mutationFn: () => archivarChat(chat.id, !archivado),
@@ -388,16 +429,51 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
     onError: (error) => avisoError(error, 'No se pudo archivar'),
   })
 
+  const borrar = useMutation({
+    mutationFn: () => eliminarChat(chat.id),
+    onSuccess: (resultado) => {
+      avisoInfo(resultado.cliente_eliminado ? 'Chat, mensajes y cliente eliminados' : 'Chat y mensajes eliminados')
+      consultas.invalidateQueries({ queryKey: ['chats'] })
+      consultas.invalidateQueries({ queryKey: ['chats-ia'] })
+      setConfirmar(false)
+      setMenu(null)
+      alEliminado?.()
+    },
+    onError: (error) => avisoError(error, 'No se pudo eliminar'),
+  })
+
+  const etiquetar = useMutation({
+    mutationFn: (ids: number[]) => actualizarClienteCrm(chat.id_cliente!, { etiquetas: ids }),
+    onSuccess: () => {
+      consultas.invalidateQueries({ queryKey: ['chats'] })
+      consultas.invalidateQueries({ queryKey: ['chats-ia'] })
+    },
+    onError: (error) => avisoError(error, 'No se pudo cambiar la etiqueta'),
+  })
+
+  const crearEtiqueta = useMutation({
+    mutationFn: () => guardarAjusteCrm<EtiquetaCliente>('etiquetas', { nombre: nueva.trim(), color: colorNueva }),
+    onSuccess: () => {
+      avisoInfo('Etiqueta creada')
+      setNueva('')
+      void consultas.invalidateQueries({ queryKey: ['crm', 'ajustes'] })
+    },
+    onError: (error) => avisoError(error, 'No se pudo crear la etiqueta'),
+  })
+
   useEffect(() => {
     if (!menu) return
     const cerrar = () => setMenu(null)
+    const otro = () => setMenu(null)
     window.addEventListener('click', cerrar)
     window.addEventListener('scroll', cerrar, true)
     window.addEventListener('resize', cerrar)
+    window.addEventListener('belly-menu-chat', otro)
     return () => {
       window.removeEventListener('click', cerrar)
       window.removeEventListener('scroll', cerrar, true)
       window.removeEventListener('resize', cerrar)
+      window.removeEventListener('belly-menu-chat', otro)
     }
   }, [menu])
 
@@ -408,11 +484,13 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
         onClick={alElegir}
         onContextMenu={(evento) => {
           evento.preventDefault()
-          const ancho = 220
-          const alto = 148
+          evento.stopPropagation()
+          window.dispatchEvent(new Event('belly-menu-chat'))
+          const ancho = 260
+          const alto = 420
           setMenu({
             x: Math.min(evento.clientX, window.innerWidth - ancho - 8),
-            y: Math.min(evento.clientY, window.innerHeight - alto - 8),
+            y: Math.min(evento.clientY, window.innerHeight - Math.min(alto, window.innerHeight - 16) - 8),
           })
         }}
         className={cn(
@@ -468,6 +546,9 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
                   <IconoEtiqueta className="size-[18px]" style={{ color: chat.etapa_color || '#8696a0' }} />
                 </span>
               ) : null}
+              {etiquetasChat.slice(0, 3).map((etiqueta) => (
+                <span key={etiqueta.id} title={etiqueta.nombre} className="size-2.5 rounded-full" style={{ backgroundColor: etiqueta.color || '#64748b' }} />
+              ))}
               {noLeidos ? (
                 <span className="flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-[var(--wa-badge)] px-1.5 text-[12px] font-semibold text-white">
                   {noLeidos > 99 ? '99+' : noLeidos}
@@ -480,7 +561,7 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
       {menu
         ? createPortal(
             <div
-              className="fixed z-50 w-[220px] overflow-hidden rounded-lg bg-white py-1.5 text-[14.5px] text-[#111b21] shadow-[0_2px_8px_rgba(11,20,26,0.18)] dark:bg-[#233138] dark:text-[#e9edef]"
+              className="fixed z-50 max-h-[min(70vh,28rem)] w-[260px] overflow-y-auto rounded-lg bg-white py-1.5 text-[14.5px] text-[#111b21] shadow-[0_2px_8px_rgba(11,20,26,0.18)] dark:bg-[#233138] dark:text-[#e9edef]"
               style={{ left: menu.x, top: menu.y }}
               onClick={(evento) => evento.stopPropagation()}
               onContextMenu={(evento) => evento.preventDefault()}
@@ -494,12 +575,11 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
               >
                 Abrir chat
               </OpcionMenu>
-              <OpcionMenu
-                icono={<Archive className="size-[18px]" />}
-                onClick={() => archivar.mutate()}
-              >
-                {archivado ? 'Desarchivar' : 'Archivar chat'}
-              </OpcionMenu>
+              {puedeArchivar ? (
+                <OpcionMenu icono={<Archive className="size-[18px]" />} onClick={() => archivar.mutate()}>
+                  {archivado ? 'Desarchivar' : 'Archivar chat'}
+                </OpcionMenu>
+              ) : null}
               <OpcionMenu
                 icono={silenciado ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
                 onClick={() => {
@@ -510,10 +590,96 @@ export function ItemChat({ chat, activo, alElegir, detalle }: PropsItem) {
               >
                 {silenciado ? 'Activar avisos' : 'Silenciar'}
               </OpcionMenu>
+              {puedeEtiquetar ? (
+                <>
+                  <p className="px-4 pt-2 pb-1 text-[12px] font-medium text-[#667781]">Etiquetar</p>
+                  {(ajustes.data?.etiquetas ?? []).map((etiqueta) => {
+                    const puesta = etiquetasChat.some((item) => item.id === etiqueta.id)
+                    return (
+                      <button
+                        key={etiqueta.id}
+                        type="button"
+                        className="flex h-10 w-full items-center gap-3 px-4 text-left hover:bg-[#f5f6f6] dark:hover:bg-[#182229]"
+                        onClick={() => {
+                          const ids = etiquetasChat.map((item) => item.id)
+                          etiquetar.mutate(puesta ? ids.filter((id) => id !== etiqueta.id) : [...ids, etiqueta.id])
+                        }}
+                      >
+                        <span className="size-3.5 rounded-full" style={{ backgroundColor: etiqueta.color || '#64748b' }} />
+                        <span className="min-w-0 flex-1 truncate">{etiqueta.nombre}</span>
+                        {puesta ? <span className="text-[var(--wa-verde)]">✓</span> : null}
+                      </button>
+                    )
+                  })}
+                  <div className="px-4 py-2">
+                    <input
+                      value={nueva}
+                      onChange={(evento) => setNueva(evento.target.value)}
+                      onKeyDown={(evento) => {
+                        if (evento.key === 'Enter' && nueva.trim()) crearEtiqueta.mutate()
+                      }}
+                      placeholder="Nueva etiqueta"
+                      className="h-8 w-full rounded-md border px-2 text-[13px] outline-none"
+                    />
+                    <div className="mt-2 flex items-center gap-1.5">
+                      {COLORES_ETIQUETA.map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          aria-label={color}
+                          onClick={() => setColorNueva(color)}
+                          className="size-4 rounded-full"
+                          style={{ backgroundColor: color, outline: colorNueva === color ? '2px solid #111' : undefined, outlineOffset: 1 }}
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        disabled={!nueva.trim() || crearEtiqueta.isPending}
+                        onClick={() => crearEtiqueta.mutate()}
+                        className="ml-auto text-[12px] font-medium text-[var(--wa-verde)] disabled:opacity-40"
+                      >
+                        Crear
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+              {puedeBorrar ? (
+                <OpcionMenu
+                  peligro
+                  icono={<Trash2 className="size-[18px]" />}
+                  onClick={() => {
+                    setMenu(null)
+                    setConfirmar(true)
+                  }}
+                >
+                  Eliminar chat
+                </OpcionMenu>
+              ) : null}
             </div>,
             document.body,
           )
         : null}
+      <Dialog open={confirmar} onOpenChange={setConfirmar}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Eliminar este chat?</DialogTitle>
+            <DialogDescription>
+              {puede(PERMISO_CLIENTES, 'acc_eliminar') && chat.id_cliente
+                ? 'Se borran el chat, sus mensajes y el cliente. No se puede deshacer.'
+                : 'Se borran el chat y sus mensajes. No se puede deshacer.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmar(false)}>
+              Cancelar
+            </Button>
+            <Button type="button" variant="destructive" disabled={borrar.isPending} onClick={() => borrar.mutate()}>
+              Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </li>
   )
 }
@@ -522,15 +688,20 @@ function OpcionMenu({
   icono,
   children,
   onClick,
+  peligro = false,
 }: {
   icono: ReactNode
   children: ReactNode
   onClick: () => void
+  peligro?: boolean
 }) {
   return (
     <button
       type="button"
-      className="flex h-10 w-full items-center gap-3 px-4 text-left hover:bg-[#f5f6f6] dark:hover:bg-[#182229]"
+      className={cn(
+        'flex h-10 w-full items-center gap-3 px-4 text-left hover:bg-[#f5f6f6] dark:hover:bg-[#182229]',
+        peligro && 'text-rose-600',
+      )}
       onClick={onClick}
     >
       <span className="text-[#54656f] dark:text-[#aebac1]">{icono}</span>

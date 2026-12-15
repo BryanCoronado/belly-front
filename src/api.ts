@@ -258,6 +258,19 @@ export async function editarUsuario(id: number, datos: DatosUsuario): Promise<vo
   await solicitar(`/v1/usuario/editar/${id}`, { method: 'PUT', cuerpo: datos, conToken: true })
 }
 
+export type MiPermiso = {
+  alias: string
+  acc_lectura: number | boolean
+  acc_crear: number | boolean
+  acc_actualizar: number | boolean
+  acc_eliminar: number | boolean
+}
+
+export async function leerMisPermisos(): Promise<MiPermiso[]> {
+  const datos = await solicitar('/v1/auth/permisos', { method: 'GET', conToken: true })
+  return Array.isArray(datos.data) ? (datos.data as MiPermiso[]) : []
+}
+
 export async function leerMenu(): Promise<GrupoMenu[]> {
   const datos = await solicitar('/v1/acceso/menu', { method: 'GET', conToken: true })
   return Array.isArray(datos.data) ? (datos.data as GrupoMenu[]) : []
@@ -378,6 +391,7 @@ export type ConversacionChat = {
   ia_id_agente?: number | null
   ia_agente_nombre?: string | null
   ia_agente_color?: string | null
+  etiquetas?: { id: number; nombre: string; color: string }[]
 }
 
 export type MetaIaChat = {
@@ -507,7 +521,14 @@ function normalizarChatLista<T extends ConversacionChat>(fila: T): T {
     ia_activa: Number(fila.ia_activa) === 1,
     ia_agente_nombre: fila.ia_agente_nombre ?? null,
     ia_agente_color: fila.ia_agente_color ?? null,
+    etiquetas: Array.isArray(fila.etiquetas) ? fila.etiquetas : [],
   }
+}
+
+export async function eliminarChat(id: number): Promise<{ cliente_eliminado: boolean }> {
+  const datos = await solicitar(`/v1/conversacion/${id}`, { method: 'DELETE', conToken: true })
+  const cuerpo = datos.data as { cliente_eliminado?: boolean } | undefined
+  return { cliente_eliminado: Boolean(cuerpo?.cliente_eliminado) }
 }
 
 export async function leerDestinoAviso(id: number): Promise<{
@@ -1762,7 +1783,7 @@ export type AgenteIa = {
 }
 
 export type TipoCampoIa = 'identificador' | 'dato'
-export type FormatoCampoIa = 'texto' | 'numero' | 'placa' | 'vin'
+export type FormatoCampoIa = 'texto' | 'numero'
 
 export type CampoIa = { clave: string; etiqueta: string; tipo: TipoCampoIa; formato: FormatoCampoIa; prefijo: number | null }
 
