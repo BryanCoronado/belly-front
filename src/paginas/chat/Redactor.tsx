@@ -338,7 +338,7 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
         void enviar({ texto: '', archivo: nota, tipo: 'audio' })
       }
       grabacion.current = recorder
-      recorder.start()
+      recorder.start(250)
       setGrabando(true)
       setSegundos(0)
       reloj.current = window.setInterval(() => setSegundos((n) => n + 1), 1000)
