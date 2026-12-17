@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { leerRespuestasRapidas, type RespuestaRapida } from '@/api'
+import { avisarEscribiendo, leerRespuestasRapidas, type RespuestaRapida } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
@@ -138,6 +138,18 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
     if (texto) borradores.set(idConversacion, texto)
     else borradores.delete(idConversacion)
   }, [idConversacion, texto])
+
+  const avisoEscritura = useRef(0)
+  useEffect(() => {
+    if (!ventanaAbierta || texto.trim() === '') return
+    const ahora = Date.now()
+    if (ahora - avisoEscritura.current < 20_000) return
+    const timer = window.setTimeout(() => {
+      avisoEscritura.current = Date.now()
+      void avisarEscribiendo(idConversacion).catch(() => undefined)
+    }, 400)
+    return () => window.clearTimeout(timer)
+  }, [texto, idConversacion, ventanaAbierta])
 
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) campo.current?.focus()

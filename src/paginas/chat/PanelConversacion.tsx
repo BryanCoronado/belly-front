@@ -52,6 +52,7 @@ import { claveDia, etiquetaDia, leerFecha, nombreContacto, ventanaAbierta } from
 import { aFormatoWhatsapp } from './textoWhatsapp'
 import { Redactor, type CitaRedactor, type EnvioRedactor } from './Redactor'
 import { AvatarWa, IconoBuscar, IconoLista, IconoLlamar, IconoMenu, IconoPlantilla } from './iconosWa'
+import { incorporar, type HistorialMensajes } from './historialMensajes'
 import { ResumenBot } from './ResumenBot'
 import { ResumenIa } from './ResumenIa'
 
@@ -108,10 +109,24 @@ export function PanelConversacion({
   })
   const mensajes = useQuery({
     queryKey: claveMensajes,
-    queryFn: () => leerMensajes(idConversacion),
+    queryFn: async () => {
+      const previo = consultas.getQueryData<HistorialMensajes>(claveMensajes)
+      const ultimo = previo?.lista.filter((mensaje) => mensaje.id > 0).at(-1)
+      if (previo && ultimo) {
+        const nuevos = await leerMensajes(idConversacion, { desde: ultimo.id })
+        return {
+          lista: nuevos.mensajes.reduce((lista, mensaje) => incorporar(lista, mensaje), previo.lista),
+          hayAnteriores: previo.hayAnteriores,
+        }
+      }
+      const pagina = await leerMensajes(idConversacion)
+      return { lista: pagina.mensajes, hayAnteriores: pagina.hayAnteriores }
+    },
     enabled: puedeVer,
     refetchInterval: supervision ? 4_000 : false,
   })
+  const listaMensajes = mensajes.data?.lista
+  const hayAnteriores = mensajes.data?.hayAnteriores ?? false
 
   const refrescarListas = () => {
     consultas.invalidateQueries({ queryKey: ['chats'] })
@@ -122,13 +137,22 @@ export function PanelConversacion({
 
   const lectura = useMutation({
     mutationFn: () => abrirChat(idConversacion),
-    onSuccess: async () => {
+    onSuccess: () => {
       refrescarListas()
-      await consultas.invalidateQueries({ queryKey: claveMensajes })
+      consultas.setQueryData<HistorialMensajes>(claveMensajes, (actual) =>
+        actual
+          ? {
+              ...actual,
+              lista: actual.lista.map((mensaje) =>
+                mensaje.contesta === 'cliente' && Number(mensaje.id_estado) === 3 ? { ...mensaje, id_estado: 4 } : mensaje,
+              ),
+            }
+          : actual,
+      )
     },
   })
-  const hayNoLeidos = mensajes.data?.some((mensaje) => mensaje.contesta === 'cliente' && Number(mensaje.id_estado) === 3) ?? false
-  const ultimoId = mensajes.data?.at(-1)?.id ?? 0
+  const hayNoLeidos = listaMensajes?.some((mensaje) => mensaje.contesta === 'cliente' && Number(mensaje.id_estado) === 3) ?? false
+  const ultimoId = listaMensajes?.at(-1)?.id ?? 0
   const { mutate: marcarLeidos, isPending: marcando } = lectura
   const observando = supervision || Boolean(leerSesion()?.usuario.impersonando)
 
@@ -137,6 +161,28 @@ export function PanelConversacion({
       marcarLeidos()
     }
   }, [observando, hayNoLeidos, ultimoId, marcando, marcarLeidos])
+
+  const cargandoViejos = useRef(false)
+  async function cargarAnteriores() {
+    if (cargandoViejos.current) return
+    const historial = consultas.getQueryData<HistorialMensajes>(claveMensajes)
+    const primero = historial?.lista.find((mensaje) => mensaje.id > 0)
+    if (!historial?.hayAnteriores || !primero) return
+    cargandoViejos.current = true
+    try {
+      const pagina = await leerMensajes(idConversacion, { antes: primero.id })
+      consultas.setQueryData<HistorialMensajes>(claveMensajes, (actual) => {
+        if (!actual) return actual
+        const ids = new Set(actual.lista.map((mensaje) => mensaje.id))
+        return {
+          lista: [...pagina.mensajes.filter((mensaje) => !ids.has(mensaje.id)), ...actual.lista],
+          hayAnteriores: pagina.hayAnteriores,
+        }
+      })
+    } finally {
+      cargandoViejos.current = false
+    }
+  }
 
   const envio = useMutation({
     mutationFn: (envio: EnvioRedactor) =>
@@ -148,8 +194,7 @@ export function PanelConversacion({
         name: envio.name,
         mediaUrl: envio.mediaUrl,
       }),
-    onMutate: async (envioDatos) => {
-      await consultas.cancelQueries({ queryKey: claveMensajes })
+    onMutate: (envioDatos) => {
       const archivo = envioDatos.archivo
       const mediaType = tipoMediaEnvio(envioDatos)
       const provisional: MensajeChat = {
@@ -172,11 +217,36 @@ export function PanelConversacion({
         pendiente: true,
         mensaje_responde_contenido: cita?.wamid ? { mensaje: cita.texto, contesta: 'cliente', media_type: null } : null,
       }
-      consultas.setQueryData<MensajeChat[]>(claveMensajes, (actuales = []) => [...actuales, provisional])
+      consultas.setQueryData<HistorialMensajes>(claveMensajes, (actual) => ({
+        lista: [...(actual?.lista ?? []), provisional],
+        hayAnteriores: actual?.hayAnteriores ?? false,
+      }))
+      return { id: provisional.id }
     },
-    onError: (error) => avisoError(error, 'No se pudo enviar el mensaje'),
+    onSuccess: (real, _envio, contexto) => {
+      if (!real?.id || !contexto) return
+      consultas.setQueryData<HistorialMensajes>(claveMensajes, (actual) =>
+        actual
+          ? {
+              ...actual,
+              lista: actual.lista.map((mensaje) =>
+                mensaje.id === contexto.id
+                  ? { ...mensaje, ...real, id: real.id, pendiente: false, media_url: real.media_url || mensaje.media_url }
+                  : mensaje,
+              ),
+            }
+          : actual,
+      )
+    },
+    onError: (error, _envio, contexto) => {
+      if (contexto?.id) {
+        consultas.setQueryData<HistorialMensajes>(claveMensajes, (actual) =>
+          actual ? { ...actual, lista: actual.lista.filter((mensaje) => mensaje.id !== contexto.id) } : actual,
+        )
+      }
+      avisoError(error, 'No se pudo enviar el mensaje')
+    },
     onSettled: () => {
-      consultas.invalidateQueries({ queryKey: claveMensajes })
       refrescarListas()
     },
   })
@@ -464,16 +534,18 @@ export function PanelConversacion({
         </div>
       ) : null}
 
-      {chat ? <ResumenBot key={`bot-${idConversacion}`} idConversacion={idConversacion} totalMensajes={mensajes.data?.length ?? 0} /> : null}
-      {chat ? <ResumenIa key={`ia-${idConversacion}`} idConversacion={idConversacion} totalMensajes={mensajes.data?.length ?? 0} /> : null}
+      {chat ? <ResumenBot key={`bot-${idConversacion}`} idConversacion={idConversacion} totalMensajes={listaMensajes?.length ?? 0} /> : null}
+      {chat ? <ResumenIa key={`ia-${idConversacion}`} idConversacion={idConversacion} totalMensajes={listaMensajes?.length ?? 0} /> : null}
 
       <ListaMensajes
         key={`mensajes-${idConversacion}`}
         mensajes={
           filtroMensajes.trim()
-            ? mensajes.data?.filter((mensaje) => (mensaje.mensaje ?? '').toLowerCase().includes(filtroMensajes.trim().toLowerCase()))
-            : mensajes.data
+            ? listaMensajes?.filter((mensaje) => (mensaje.mensaje ?? '').toLowerCase().includes(filtroMensajes.trim().toLowerCase()))
+            : listaMensajes
         }
+        hayAnteriores={hayAnteriores && !filtroMensajes.trim()}
+        alCargarAnteriores={cargarAnteriores}
         cargando={mensajes.isLoading}
         error={mensajes.error?.message}
         alResponder={setCita}
@@ -569,6 +641,8 @@ type PropsLista = {
   ocultarAvisoWhatsapp?: boolean
   etiquetaBot?: string
   colorBot?: string
+  hayAnteriores?: boolean
+  alCargarAnteriores?: () => Promise<void>
 }
 
 function sinBotsRepetidos(lista: MensajeChat[]): MensajeChat[] {
@@ -588,9 +662,21 @@ function sinBotsRepetidos(lista: MensajeChat[]): MensajeChat[] {
   return salida
 }
 
-function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWhatsapp = false, etiquetaBot, colorBot }: PropsLista) {
+function ListaMensajes({
+  mensajes,
+  cargando,
+  error,
+  alResponder,
+  ocultarAvisoWhatsapp = false,
+  etiquetaBot,
+  colorBot,
+  hayAnteriores = false,
+  alCargarAnteriores,
+}: PropsLista) {
   const contenedor = useRef<HTMLDivElement>(null)
   const pegadoAbajo = useRef(true)
+  const ancla = useRef<{ alto: number; top: number } | null>(null)
+  const pidiendo = useRef(false)
   const visibles = mensajes ? sinBotsRepetidos(mensajes) : undefined
   const total = visibles?.length ?? 0
   const [lejos, setLejos] = useState(false)
@@ -599,6 +685,13 @@ function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWha
 
   useLayoutEffect(() => {
     const elemento = contenedor.current
+    const marca = ancla.current
+    if (elemento && marca) {
+      elemento.scrollTop = elemento.scrollHeight - marca.alto + marca.top
+      ancla.current = null
+      totalPrevio.current = total
+      return
+    }
     if (elemento && pegadoAbajo.current) {
       elemento.scrollTop = elemento.scrollHeight
     } else if (total > totalPrevio.current) {
@@ -606,6 +699,20 @@ function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWha
     }
     totalPrevio.current = total
   }, [total])
+
+  function pedirArriba() {
+    const elemento = contenedor.current
+    if (!elemento || !hayAnteriores || !alCargarAnteriores || pidiendo.current) return
+    if (elemento.scrollTop > 80 || elemento.scrollHeight <= elemento.clientHeight + 80) return
+    pidiendo.current = true
+    ancla.current = { alto: elemento.scrollHeight, top: elemento.scrollTop }
+    void alCargarAnteriores().finally(() => {
+      pidiendo.current = false
+      window.setTimeout(() => {
+        ancla.current = null
+      }, 50)
+    })
+  }
 
   const irAbajo = () => {
     const elemento = contenedor.current
@@ -618,6 +725,7 @@ function ListaMensajes({ mensajes, cargando, error, alResponder, ocultarAvisoWha
       ref={contenedor}
       onScroll={(evento) => {
         const elemento = evento.currentTarget
+        if (elemento.scrollTop < 80) pedirArriba()
         const cerca = elemento.scrollHeight - elemento.scrollTop - elemento.clientHeight < DISTANCIA_PEGADO_ABAJO
         pegadoAbajo.current = cerca
         setLejos(!cerca)

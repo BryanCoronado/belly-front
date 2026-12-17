@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { io } from 'socket.io-client'
 import { anunciarPresencia, leerContadoresChat, leerDestinoAviso, leerPerfil } from '@/api'
+import { aplicarAvisoEnCache } from '@/paginas/chat/historialMensajes'
 import { useAvisos } from '@/hooks/use-avisos'
 import { avisoConversacion } from '@/lib/avisos'
 import { chatSilenciado, leerPrefsAviso, marcarAvisosLeidos, registrarAviso } from '@/lib/preferencias-aviso'
@@ -26,6 +27,22 @@ type Aviso = {
   preview?: string | null
   contesta?: 'cliente' | 'usuario' | 'bot' | null
   motivo?: 'mensaje' | 'asignada' | 'estado' | 'actualizacion' | 'reaccion'
+  id_mensaje?: number
+  id_estado?: number
+  emoji?: string
+  de?: 'cliente' | 'negocio'
+  reaccion?: { emoji?: string; de?: 'cliente' | 'negocio' }
+  pieza?: {
+    id: number
+    id_estado?: number
+    mensaje?: string | null
+    contesta?: 'cliente' | 'usuario' | 'bot' | null
+    media_type?: string | null
+    media_url?: string | null
+    id_mensaje_whatsapp?: string | null
+    cod_error?: string | null
+    created_at?: string
+  }
 }
 
 const URL_SOCKET = import.meta.env.VITE_SOCKET_URL || undefined
@@ -106,7 +123,10 @@ export function useTiempoReal() {
 
     socket.on('mensaje', (aviso: Aviso) => {
       if (aviso.id_conversacion) {
-        void consultas.invalidateQueries({ queryKey: ['mensajes', aviso.id_conversacion] })
+        const aplicado = aplicarAvisoEnCache(consultas, aviso)
+        if (!aplicado && aviso.motivo !== 'estado') {
+          void consultas.invalidateQueries({ queryKey: ['mensajes', aviso.id_conversacion] })
+        }
       }
       refrescarListas()
       void avisarSiCorresponde(aviso)

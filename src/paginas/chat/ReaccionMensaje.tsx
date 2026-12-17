@@ -3,6 +3,7 @@ import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react'
 import { SmilePlus } from 'lucide-react'
 import { useState } from 'react'
 import { reaccionarMensaje, type MensajeChat } from '@/api'
+import { type HistorialMensajes } from './historialMensajes'
 import { avisoError } from '@/lib/avisos'
 import { useTema } from '@/lib/tema'
 import { cn } from '@/lib/utils'
@@ -18,10 +19,17 @@ export function ReaccionMensaje({ mensaje, entrante }: { mensaje: MensajeChat; e
   const mia = mensaje.reacciones?.find((r) => r.de === 'negocio')?.emoji ?? ''
   const reaccion = useMutation({
     mutationFn: (emoji: string) => reaccionarMensaje(mensaje.id_conversacion, wamid, emoji === mia ? '' : emoji),
-    onSuccess: () => {
+    onSuccess: (reacciones) => {
       setAbierto(false)
       setMas(false)
-      void consultas.invalidateQueries({ queryKey: ['mensajes', mensaje.id_conversacion] })
+      consultas.setQueryData<HistorialMensajes>(['mensajes', mensaje.id_conversacion], (actual) =>
+        actual
+          ? {
+              ...actual,
+              lista: actual.lista.map((item) => (item.id === mensaje.id ? { ...item, reacciones } : item)),
+            }
+          : actual,
+      )
     },
     onError: (error) => avisoError(error, 'No se pudo reaccionar'),
   })

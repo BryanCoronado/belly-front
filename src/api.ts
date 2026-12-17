@@ -143,6 +143,7 @@ type Respuesta = {
   usuario?: Sesion['usuario']
   data?: unknown
   mensajes?: unknown
+  hay_anteriores?: boolean
   pagination?: { total?: number }
   messages?: string | { error?: string }
   message?: string
@@ -619,17 +620,76 @@ export async function leerStickers(busqueda = ''): Promise<{ lista: StickerTiend
   }
 }
 
-export async function reaccionarMensaje(idConversacion: number, wamid: string, emoji: string): Promise<void> {
-  await solicitar('/v1/mensaje/reaccionar', {
+export async function reaccionarMensaje(
+  idConversacion: number,
+  wamid: string,
+  emoji: string,
+): Promise<{ emoji: string; de: 'cliente' | 'negocio' }[]> {
+  const datos = await solicitar('/v1/mensaje/reaccionar', {
     method: 'POST',
     cuerpo: { id_conversacion: idConversacion, id_mensaje_whatsapp: wamid, emoji },
     conToken: true,
   })
+  const lista = (datos.data as { reacciones?: { emoji: string; de: 'cliente' | 'negocio' }[] } | undefined)?.reacciones
+  return Array.isArray(lista) ? lista : []
 }
 
-export async function leerMensajes(idConversacion: number): Promise<MensajeChat[]> {
-  const datos = await solicitar(`/v1/mensaje/listar-conversacion/${idConversacion}`, { method: 'GET', conToken: true })
-  return Array.isArray(datos.mensajes) ? (datos.mensajes as MensajeChat[]) : []
+export async function avisarEscribiendo(idConversacion: number): Promise<void> {
+  await solicitar('/v1/mensaje/escribiendo', {
+    method: 'POST',
+    cuerpo: { id_conversacion: idConversacion },
+    conToken: true,
+  })
+}
+
+export async function leerMensajes(
+  idConversacion: number,
+  corte?: { antes?: number; desde?: number },
+): Promise<{ mensajes: MensajeChat[]; hayAnteriores: boolean }> {
+  const parametros = new URLSearchParams()
+  if (corte?.antes) parametros.set('antes', String(corte.antes))
+  if (corte?.desde) parametros.set('desde', String(corte.desde))
+  const cola = parametros.toString()
+  const datos = await solicitar(`/v1/mensaje/listar-conversacion/${idConversacion}${cola ? `?${cola}` : ''}`, {
+    method: 'GET',
+    conToken: true,
+  })
+  return {
+    mensajes: Array.isArray(datos.mensajes) ? (datos.mensajes as MensajeChat[]) : [],
+    hayAnteriores: Boolean(datos.hay_anteriores),
+  }
+}
+
+export type MensajeEnviado = {
+  id: number
+  id_estado?: number
+  mensaje?: string | null
+  contesta?: MensajeChat['contesta']
+  media_type?: string | null
+  media_url?: string | null
+  id_mensaje_whatsapp?: string | null
+  cod_error?: string | null
+  created_at?: string
+}
+
+function mensajeEnviado(datos: Respuesta): MensajeEnviado | null {
+  const fila = datos.data
+  if (!fila || typeof fila !== 'object') return null
+  const origen = fila as Record<string, unknown>
+  const id = Number(origen.id)
+  if (!id) return null
+  const contesta = origen.contesta === 'bot' || origen.contesta === 'cliente' ? origen.contesta : 'usuario'
+  return {
+    id,
+    id_estado: Number(origen.id_estado) || 2,
+    mensaje: typeof origen.mensaje === 'string' ? origen.mensaje : null,
+    contesta,
+    media_type: typeof origen.media_type === 'string' ? origen.media_type : null,
+    media_url: typeof origen.media_url === 'string' ? origen.media_url : null,
+    id_mensaje_whatsapp: typeof origen.id_mensaje_whatsapp === 'string' ? origen.id_mensaje_whatsapp : null,
+    cod_error: typeof origen.cod_error === 'string' ? origen.cod_error : null,
+    created_at: typeof origen.created_at === 'string' ? origen.created_at : undefined,
+  }
 }
 
 export async function abrirChat(idConversacion: number): Promise<void> {
@@ -651,52 +711,55 @@ export async function enviarMensaje(
   mensaje: string,
   archivo?: File,
   extra?: ExtraMensaje | string,
-): Promise<void> {
+): Promise<MensajeEnviado | null> {
   const datos: ExtraMensaje = typeof extra === 'string' ? { idMensajeResponde: extra } : extra ?? {}
 
   if (datos.tipo === 'location' && datos.latitude != null && datos.longitude != null) {
-    await solicitar('/v1/mensaje/enviar', {
-      method: 'POST',
-      cuerpo: {
-        id_conversacion: idConversacion,
-        media_type: 'location',
-        latitude: String(datos.latitude),
-        longitude: String(datos.longitude),
-        name: datos.name ?? 'Ubicación',
-        address: datos.address ?? '',
-        ...(datos.idMensajeResponde ? { id_mensaje_responde: datos.idMensajeResponde } : {}),
-      },
-      conToken: true,
-    })
-    return
+    return mensajeEnviado(
+      await solicitar('/v1/mensaje/enviar', {
+        method: 'POST',
+        cuerpo: {
+          id_conversacion: idConversacion,
+          media_type: 'location',
+          latitude: String(datos.latitude),
+          longitude: String(datos.longitude),
+          name: datos.name ?? 'Ubicación',
+          address: datos.address ?? '',
+          ...(datos.idMensajeResponde ? { id_mensaje_responde: datos.idMensajeResponde } : {}),
+        },
+        conToken: true,
+      }),
+    )
   }
 
   if (datos.mediaUrl) {
-    await solicitar('/v1/mensaje/enviar', {
-      method: 'POST',
-      cuerpo: {
-        id_conversacion: idConversacion,
-        mensaje,
-        media_type: 'image',
-        media_url: datos.mediaUrl,
-        ...(datos.idMensajeResponde ? { id_mensaje_responde: datos.idMensajeResponde } : {}),
-      },
-      conToken: true,
-    })
-    return
+    return mensajeEnviado(
+      await solicitar('/v1/mensaje/enviar', {
+        method: 'POST',
+        cuerpo: {
+          id_conversacion: idConversacion,
+          mensaje,
+          media_type: 'image',
+          media_url: datos.mediaUrl,
+          ...(datos.idMensajeResponde ? { id_mensaje_responde: datos.idMensajeResponde } : {}),
+        },
+        conToken: true,
+      }),
+    )
   }
 
   if (!archivo) {
-    await solicitar('/v1/mensaje/enviar', {
-      method: 'POST',
-      cuerpo: {
-        id_conversacion: idConversacion,
-        mensaje,
-        ...(datos.idMensajeResponde ? { id_mensaje_responde: datos.idMensajeResponde } : {}),
-      },
-      conToken: true,
-    })
-    return
+    return mensajeEnviado(
+      await solicitar('/v1/mensaje/enviar', {
+        method: 'POST',
+        cuerpo: {
+          id_conversacion: idConversacion,
+          mensaje,
+          ...(datos.idMensajeResponde ? { id_mensaje_responde: datos.idMensajeResponde } : {}),
+        },
+        conToken: true,
+      }),
+    )
   }
   const formulario = new FormData()
   formulario.append('id_conversacion', String(idConversacion))
@@ -714,7 +777,7 @@ export async function enviarMensaje(
   } else if (archivo.type.startsWith('video/')) {
     formulario.append('media_type', 'video')
   }
-  await solicitar('/v1/mensaje/enviar', { method: 'POST', formulario, conToken: true })
+  return mensajeEnviado(await solicitar('/v1/mensaje/enviar', { method: 'POST', formulario, conToken: true }))
 }
 
 export async function leerPlantillasWhatsapp(idApp: number): Promise<PlantillaWhatsapp[]> {
