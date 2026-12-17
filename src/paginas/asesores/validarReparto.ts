@@ -1,5 +1,5 @@
 import type { DefinicionReparto, NodoReparto, ProblemaReparto, RevisionReparto, TipoNodoReparto, TramoHorario } from '@/api'
-import { salidasDe, tramosDe, type Catalogo } from './tiposReparto'
+import { idsNumerosDe, salidasDe, tramosDe, type Catalogo } from './tiposReparto'
 import { cruces } from './crucesHorario'
 import { validarEnlacesTurnoReparto } from './validarEnlacesTurnoReparto'
 import { avisosTurnosGrupos } from './validarGruposTurno'
@@ -8,7 +8,7 @@ import { avisosTurnosGrupos } from './validarGruposTurno'
 export const MAX_PASOS = 80
 
 const HORA = /^([01]?\d|2[0-3]):[0-5]\d$/
-const DE_DECISION: TipoNodoReparto[] = ['horario', 'turnos_grupos', 'cliente', 'origen', 'palabras', 'dividir']
+const DE_DECISION: TipoNodoReparto[] = ['horario', 'turnos_grupos', 'cliente', 'origen', 'numero', 'palabras', 'dividir']
 const ENTREGAN: TipoNodoReparto[] = ['repartir', 'persona', 'flujo_bot', 'agente_ia']
 
 /** Problemas de un horario suelto, para mostrarlos junto al campo mientras se edita. */
@@ -73,6 +73,14 @@ export function validarReparto(definicion: DefinicionReparto, catalogo: Catalogo
       case 'palabras':
         if (!Array.isArray(d.palabras) || !d.palabras.length) mal('Escribe al menos una palabra clave.')
         break
+      case 'numero': {
+        const ids = idsNumerosDe(d)
+        if (!ids.length) mal('Elige al menos un número de WhatsApp.')
+        else if (catalogo.numeros && ids.some((id) => !catalogo.numeros!.some((n) => n.id === id))) {
+          ojo('Uno de los números elegidos ya no está conectado: sus chats nunca saldrán por esa flecha. Quítalo o vuelve a conectarlo.')
+        }
+        break
+      }
       case 'repartir': {
         const grupo = d.id_grupo ? catalogo.grupos.find((g) => g.id === Number(d.id_grupo)) : null
         if (d.id_grupo && !grupo) mal('El grupo elegido ya no existe. Elige otro.')

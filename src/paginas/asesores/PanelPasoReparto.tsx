@@ -9,7 +9,8 @@ import { Nota, Numero, Palabras, Seleccion, SelectorHorario } from '../automatiz
 import { useReparto } from './contextoReparto'
 import type { NodoRepartoRF } from './conversionReparto'
 import { porcentajeA } from '@/lib/editorPasos'
-import { ESTRATEGIAS, META, etiquetaTurnoGrupo, gruposTurnoDe, nuevoTramo, tramosDe, type Catalogo } from './tiposReparto'
+import { etiquetaNumero } from '@/hooks/use-whatsapp'
+import { ESTRATEGIAS, META, etiquetaTurnoGrupo, gruposTurnoDe, idsNumerosDe, nuevoTramo, tramosDe, type Catalogo } from './tiposReparto'
 import { problemasTramo } from './validarReparto'
 import { avisosTurnosGrupos } from './validarGruposTurno'
 
@@ -155,6 +156,44 @@ function Formulario({
 
     case 'origen':
       return <Nota>«Viene de un anuncio» son los clientes que tocaron un anuncio de Facebook o Instagram que lleva a WhatsApp.</Nota>
+
+    case 'numero': {
+      const numeros = catalogo.numeros ?? []
+      const elegidos = idsNumerosDe(datos)
+      const alternar = (id: number) => poner({ numeros: elegidos.includes(id) ? elegidos.filter((x) => x !== id) : [...elegidos, id] })
+      return (
+        <>
+          <Nota>Cada número elegido crea su propia salida: así cada número puede ir a su flujo, su asistente IA o su equipo. Los chats de los demás números siguen por «Otro número».</Nota>
+          {numeros.length ? (
+            <div className="grid gap-2">
+              <Label>Números de WhatsApp</Label>
+              {numeros.map((n) => (
+                <label
+                  key={n.id}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2.5 rounded-lg border p-2.5 text-sm transition-colors',
+                    elegidos.includes(n.id) ? 'border-green-500 bg-green-50 dark:bg-green-950/40' : 'hover:bg-muted/60',
+                  )}
+                >
+                  <input type="checkbox" className="accent-green-600" checked={elegidos.includes(n.id)} onChange={() => alternar(n.id)} />
+                  <span className="truncate">{etiquetaNumero(n)}</span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Aún no tienes números de WhatsApp conectados.</p>
+          )}
+          {elegidos.some((id) => !numeros.some((n) => n.id === id)) ? (
+            <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => poner({ numeros: elegidos.filter((id) => numeros.some((n) => n.id === id)) })}>
+              Quitar números desconectados
+            </Button>
+          ) : null}
+          <Link to="/integraciones/whatsapp" className="inline-block text-xs font-medium text-emerald-700 underline-offset-2 hover:underline">
+            Conectar otro número
+          </Link>
+        </>
+      )
+    }
 
     case 'palabras':
       return (

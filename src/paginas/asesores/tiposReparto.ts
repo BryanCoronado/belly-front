@@ -4,6 +4,7 @@ import {
   History,
   Megaphone,
   MessageCirclePlus,
+  Phone,
   Shuffle,
   Sparkles,
   Split,
@@ -13,11 +14,17 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
-import type { EstrategiaReparto, GrupoAtencion, RepartoCompleto, ResultadoPrueba, TipoNodoReparto, TramoHorario } from '@/api'
+import type { EstrategiaReparto, GrupoAtencion, NumeroConectado, RepartoCompleto, ResultadoPrueba, TipoNodoReparto, TramoHorario } from '@/api'
+import { etiquetaNumero } from '@/hooks/use-whatsapp'
 import { nuevoId, porcentajeA, resumenDias } from '@/lib/editorPasos'
 
 export type Catalogo = Pick<RepartoCompleto, 'grupos' | 'asesores' | 'personas' | 'agentes'> & {
   flujos?: { id: number; nombre: string; activo: boolean }[]
+  numeros?: NumeroConectado[]
+}
+
+export function idsNumerosDe(datos: Record<string, unknown>): number[] {
+  return Array.isArray(datos.numeros) ? [...new Set((datos.numeros as unknown[]).map(Number).filter((id) => id > 0))] : []
 }
 
 type Meta = {
@@ -78,6 +85,14 @@ export const META: Record<TipoNodoReparto, Meta> = {
     cabecera: 'bg-pink-500 text-white',
     suave: 'bg-pink-100 text-pink-700',
   },
+  numero: {
+    titulo: 'Por número',
+    descripcion: 'Un camino distinto para cada número de WhatsApp',
+    icono: Phone,
+    color: '#22c55e',
+    cabecera: 'bg-green-500 text-white',
+    suave: 'bg-green-100 text-green-700',
+  },
   palabras: {
     titulo: 'Si menciona…',
     descripcion: 'Busca palabras en su primer mensaje',
@@ -129,7 +144,7 @@ export const META: Record<TipoNodoReparto, Meta> = {
 }
 
 export const GRUPOS_PASOS: { titulo: string; pasos: TipoNodoReparto[] }[] = [
-  { titulo: 'Decidir el camino', pasos: ['asesor_previo', 'turnos_grupos', 'cliente', 'origen', 'palabras', 'dividir'] },
+  { titulo: 'Decidir el camino', pasos: ['asesor_previo', 'turnos_grupos', 'cliente', 'origen', 'numero', 'palabras', 'dividir'] },
   { titulo: 'Quién atiende', pasos: ['repartir', 'persona', 'flujo_bot', 'agente_ia'] },
 ]
 
@@ -155,6 +170,8 @@ export function datosIniciales(tipo: TipoNodoReparto): Record<string, unknown> {
       return { tramos: [nuevoTramo()] }
     case 'palabras':
       return { palabras: [] }
+    case 'numero':
+      return { numeros: [] }
     case 'dividir':
       return { porcentaje_a: 50 }
     case 'turnos_grupos':
@@ -215,6 +232,14 @@ export function salidasDe(tipo: TipoNodoReparto, datos: Record<string, unknown>,
         { id: 'anuncio', etiqueta: 'Viene de un anuncio' },
         { id: 'directo', etiqueta: 'Escribió directo' },
       ]
+    case 'numero':
+      return [
+        ...idsNumerosDe(datos).map((id) => {
+          const numero = catalogo?.numeros?.find((n) => n.id === id)
+          return { id: `n_${id}`, etiqueta: numero ? etiquetaNumero(numero) : 'Número desconectado' }
+        }),
+        { id: 'otro', etiqueta: 'Otro número', secundaria: true },
+      ]
     case 'palabras':
       return [
         { id: 'si', etiqueta: 'Menciona alguna' },
@@ -258,6 +283,10 @@ export function resumenPaso(tipo: TipoNodoReparto, datos: Record<string, unknown
       return 'Revisa si este número ya te escribió antes.'
     case 'origen':
       return 'Revisa si llegó tocando un anuncio.'
+    case 'numero': {
+      const n = idsNumerosDe(datos).length
+      return n ? `Separa los chats según el número al que escribió (${n} ${n === 1 ? 'número' : 'números'}).` : 'Elige los números de WhatsApp.'
+    }
     case 'palabras': {
       const palabras = Array.isArray(datos.palabras) ? (datos.palabras as string[]) : []
       return palabras.length ? `“${palabras.slice(0, 6).join('”, “')}”${palabras.length > 6 ? '…' : ''}` : 'Escribe las palabras a buscar.'

@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Lock,
   LoaderCircle,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -22,6 +23,7 @@ import {
   desconectarNumeroWhatsapp,
   desconectarWhatsapp,
   guardarAppMeta,
+  leerCupoEmpresa,
   leerEstadoWhatsapp,
   leerReparto,
   regenerarTokenWebhook,
@@ -458,7 +460,9 @@ function PasoNumero({ estado, alActualizar }: PropsPaso) {
     mutationFn: () => conectarNumeroWhatsapp(numero),
     onSuccess: (nuevo) => {
       setNumero(NUMERO_VACIO)
+      setAgregando(false)
       alActualizar(nuevo)
+      void cupo.refetch()
       avisoExito('Número conectado')
     },
     onError: (error) => avisoError(error, 'No se pudo conectar el número'),
@@ -475,6 +479,12 @@ function PasoNumero({ estado, alActualizar }: PropsPaso) {
   const cambiar = (campo: keyof DatosNumeroWhatsapp) => (evento: { target: { value: string } }) =>
     setNumero((actual) => ({ ...actual, [campo]: evento.target.value }))
   const yaConectado = estado.numeros.some((item) => item.verificado)
+  const cupo = useQuery({ queryKey: ['empresa-cupo'], queryFn: leerCupoEmpresa, staleTime: 60_000 })
+  const tope = cupo.data?.plan.max_numeros ?? 0
+  const lleno = tope > 0 && estado.numeros.length >= tope
+  const [agregando, setAgregando] = useState(false)
+  const verificando = numero.phone_number_id !== '' && estado.numeros.some((item) => item.phone_number_id === numero.phone_number_id)
+  const verFormulario = !yaConectado || agregando || verificando
 
   return (
     <PanelPaso
@@ -535,7 +545,7 @@ function PasoNumero({ estado, alActualizar }: PropsPaso) {
           </ul>
         ) : null}
 
-        {!yaConectado ? (
+        {verFormulario && (!lleno || verificando) ? (
         <form
           className="grid max-w-xl gap-4"
           onSubmit={(evento: FormEvent) => {
@@ -543,7 +553,12 @@ function PasoNumero({ estado, alActualizar }: PropsPaso) {
             conectar.mutate()
           }}
         >
-          <p className="text-sm font-medium">Conectar un número</p>
+          <p className="text-sm font-medium">{yaConectado && !verificando ? 'Agregar otro número' : 'Conectar un número'}</p>
+          {yaConectado && !verificando ? (
+            <p className="text-xs text-muted-foreground">
+              Usa la misma app de Meta: solo pega los datos del nuevo número. Cada chat queda con el número por el que entró y se responde desde ese mismo.
+            </p>
+          ) : null}
           <Campo etiqueta="Nombre" value={numero.nombre} onChange={cambiar('nombre')} opcional />
           <Campo
             etiqueta="Identificador del número de teléfono"
@@ -567,17 +582,45 @@ function PasoNumero({ estado, alActualizar }: PropsPaso) {
             onChange={cambiar('access_token')}
             required
           />
-          <div>
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={conectar.isPending}>
               {conectar.isPending ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />}
               {conectar.isPending ? 'Verificando…' : 'Conectar'}
             </Button>
+            {yaConectado ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setAgregando(false)
+                  setNumero(NUMERO_VACIO)
+                }}
+              >
+                Cancelar
+              </Button>
+            ) : null}
           </div>
         </form>
-        ) : (
+        ) : lleno ? (
           <p className="text-sm text-muted-foreground">
-            Esta empresa atiende con un solo número. Si quieres cambiarlo, desconéctalo y conecta el nuevo.
+            Tu plan permite {tope} número{tope === 1 ? '' : 's'} de WhatsApp. Para sumar otro, contrata el adicional «Número de WhatsApp» en{' '}
+            <Link to="/cuenta" className="font-medium text-foreground underline underline-offset-2">
+              Cuenta
+            </Link>
+            .
           </p>
+        ) : (
+          <div>
+            <Button variant="outline" onClick={() => setAgregando(true)}>
+              <Plus />
+              Agregar otro número
+            </Button>
+            {tope > 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Usas {estado.numeros.length} de {tope} números de tu plan.
+              </p>
+            ) : null}
+          </div>
         )}
       </div>
 

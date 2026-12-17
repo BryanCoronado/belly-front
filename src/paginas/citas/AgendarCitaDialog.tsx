@@ -62,8 +62,8 @@ export function AgendarCitaDialog({
   const modoAviso: ModoEnvio = !ventanaAbierta || modo === 'plantilla' ? 'plantilla' : 'texto'
 
   const plantillas = useQuery({
-    queryKey: ['citas', 'plantillas'],
-    queryFn: leerPlantillasCita,
+    queryKey: ['citas', 'plantillas', idConversacion ?? null],
+    queryFn: () => leerPlantillasCita(idConversacion),
     enabled: abierto && avisar && modoAviso === 'plantilla',
     staleTime: 5 * 60_000,
   })

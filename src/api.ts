@@ -373,6 +373,7 @@ export type ConversacionChat = {
   apellido_cliente: string | null
   nombre_completo_cliente: string | null
   nombre_app: string | null
+  telefono_app?: string | null
   etiqueta_nombre: string | null
   etiqueta_color: string | null
   etapa_nombre: string | null
@@ -833,9 +834,13 @@ export type DatosNumeroWhatsapp = {
 
 const RUTA_WHATSAPP = '/v1/integraciones/whatsapp'
 
-export async function leerWhatsappConectado(): Promise<boolean> {
+/** Número listo para enviar: sirve para elegir desde cuál sale un envío o recordatorio. */
+export type NumeroConectado = { id: number; nombre: string; telefono: string }
+
+export async function leerWhatsappConectado(): Promise<{ conectado: boolean; numeros: NumeroConectado[] }> {
   const datos = await solicitar(`${RUTA_WHATSAPP}/conectado`, { method: 'GET', conToken: true })
-  return Boolean((datos.data as { conectado?: boolean } | undefined)?.conectado)
+  const cuerpo = datos.data as { conectado?: boolean; numeros?: NumeroConectado[] } | undefined
+  return { conectado: Boolean(cuerpo?.conectado), numeros: Array.isArray(cuerpo?.numeros) ? cuerpo.numeros : [] }
 }
 
 export type CategoriaCostoWhatsapp = {
@@ -1696,6 +1701,7 @@ export type TipoNodoReparto =
   | 'horario'
   | 'cliente'
   | 'origen'
+  | 'numero'
   | 'palabras'
   | 'dividir'
   | 'turnos_grupos'
@@ -1759,11 +1765,13 @@ export type RepartoCompleto = {
   personas: { id: number; nombre: string; es_admin: boolean }[]
   agentes: ResumenAgente[]
   flujos?: { id: number; nombre: string; activo: boolean }[]
+  numeros?: NumeroConectado[]
 }
 
 export type PruebaReparto = {
   cliente: 'nuevo' | 'recurrente'
   origen: 'anuncio' | 'directo'
+  id_app?: number
   texto: string
   cuando: string
   definicion?: DefinicionReparto
@@ -2643,8 +2651,12 @@ export async function crearClienteCrm(cliente: NuevoCliente): Promise<FichaClien
   return datos.data as FichaCliente & { aviso?: string }
 }
 
-export async function iniciarChatCliente(id: number): Promise<{ id_conversacion: number; nueva: boolean }> {
-  const datos = await solicitar(`${RUTA_CRM}/clientes/${id}/chat`, { method: 'POST', conToken: true })
+export async function iniciarChatCliente(id: number, idApp?: number | null): Promise<{ id_conversacion: number; nueva: boolean }> {
+  const datos = await solicitar(`${RUTA_CRM}/clientes/${id}/chat`, {
+    method: 'POST',
+    cuerpo: idApp ? { id_app: idApp } : undefined,
+    conToken: true,
+  })
   return datos.data as { id_conversacion: number; nueva: boolean }
 }
 
@@ -2758,6 +2770,12 @@ export type DatosEnvio = {
   mensaje?: string
   plantilla?: PlantillaEnvio
   filtros: FiltrosClientes
+  /** Número desde el que sale. Sin él, el primero conectado. */
+  id_app?: number | null
+}
+
+function conNumero(ruta: string, idApp?: number | null): string {
+  return idApp ? `${ruta}?id_app=${idApp}` : ruta
 }
 
 export async function leerEnvios(): Promise<ResumenEnvio[]> {
@@ -2770,17 +2788,17 @@ export async function leerEnvio(id: number): Promise<DetalleEnvio> {
   return datos.data as DetalleEnvio
 }
 
-export async function leerAudienciaEnvio(filtros: FiltrosClientes, modo?: ModoEnvio): Promise<AudienciaEnvio> {
+export async function leerAudienciaEnvio(filtros: FiltrosClientes, modo?: ModoEnvio, idApp?: number | null): Promise<AudienciaEnvio> {
   const datos = await solicitar(`${RUTA_ENVIOS}/audiencia`, {
     method: 'POST',
-    cuerpo: { filtros, ...(modo ? { modo } : {}) },
+    cuerpo: { filtros, ...(modo ? { modo } : {}), ...(idApp ? { id_app: idApp } : {}) },
     conToken: true,
   })
   return datos.data as AudienciaEnvio
 }
 
-export async function leerPlantillasEnvio(): Promise<PlantillaWhatsapp[]> {
-  const datos = await solicitar(`${RUTA_ENVIOS}/plantillas`, { method: 'GET', conToken: true })
+export async function leerPlantillasEnvio(idApp?: number | null): Promise<PlantillaWhatsapp[]> {
+  const datos = await solicitar(conNumero(`${RUTA_ENVIOS}/plantillas`, idApp), { method: 'GET', conToken: true })
   return (datos.data as PlantillaWhatsapp[] | undefined) ?? []
 }
 
@@ -2862,8 +2880,10 @@ export type DatosCita = {
   aviso_plantilla?: PlantillaEnvio | null
 }
 
-export async function leerPlantillasCita(): Promise<PlantillaWhatsapp[]> {
-  const datos = await solicitar(`${RUTA_CITAS}/plantillas`, { method: 'GET', conToken: true })
+/** Con la conversación, salen las plantillas del número de ese chat. */
+export async function leerPlantillasCita(idConversacion?: number | null): Promise<PlantillaWhatsapp[]> {
+  const ruta = idConversacion ? `${RUTA_CITAS}/plantillas?id_conversacion=${idConversacion}` : `${RUTA_CITAS}/plantillas`
+  const datos = await solicitar(ruta, { method: 'GET', conToken: true })
   return (datos.data as PlantillaWhatsapp[] | undefined) ?? []
 }
 
@@ -2911,17 +2931,17 @@ export async function leerRecordatorio(id: number): Promise<ResumenRecordatorio>
   return datos.data as ResumenRecordatorio
 }
 
-export async function leerAudienciaRecordatorio(filtros: FiltrosClientes, modo?: ModoEnvio): Promise<AudienciaEnvio> {
+export async function leerAudienciaRecordatorio(filtros: FiltrosClientes, modo?: ModoEnvio, idApp?: number | null): Promise<AudienciaEnvio> {
   const datos = await solicitar(`${RUTA_RECORDATORIOS}/audiencia`, {
     method: 'POST',
-    cuerpo: { filtros, ...(modo ? { modo } : {}) },
+    cuerpo: { filtros, ...(modo ? { modo } : {}), ...(idApp ? { id_app: idApp } : {}) },
     conToken: true,
   })
   return datos.data as AudienciaEnvio
 }
 
-export async function leerPlantillasRecordatorio(): Promise<PlantillaWhatsapp[]> {
-  const datos = await solicitar(`${RUTA_RECORDATORIOS}/plantillas`, { method: 'GET', conToken: true })
+export async function leerPlantillasRecordatorio(idApp?: number | null): Promise<PlantillaWhatsapp[]> {
+  const datos = await solicitar(conNumero(`${RUTA_RECORDATORIOS}/plantillas`, idApp), { method: 'GET', conToken: true })
   return (datos.data as PlantillaWhatsapp[] | undefined) ?? []
 }
 

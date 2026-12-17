@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { avisoError } from '@/lib/avisos'
 import { cn } from '@/lib/utils'
-import { Nota } from '../automatizacion/controles'
+import { etiquetaNumero } from '@/hooks/use-whatsapp'
+import { Nota, Seleccion } from '../automatizacion/controles'
+import { useReparto } from './contextoReparto'
 import { explicarResultado } from './tiposReparto'
 
 function ahoraLocal(): string {
@@ -50,13 +52,15 @@ type PruebaRepartoProps = {
 
 export function PruebaReparto({ definicion, camino, alResultado }: PruebaRepartoProps) {
   const [datos, setDatos] = useState<DatosPrueba>({ cliente: 'nuevo', origen: 'directo', texto: 'Hola, quiero información', cuando: ahoraLocal() })
+  const { catalogo } = useReparto()
+  const numeros = catalogo.numeros ?? []
   const [probado, setProbado] = useState<{ camino: string; resultado: ResultadoPrueba } | null>(null)
   const resultado = probado?.resultado ?? null
   const desactualizado = probado !== null && probado.camino !== camino
   const sinFecha = !datos.cuando
 
   const probar = useMutation({
-    mutationFn: () => probarReparto({ ...datos, texto: datos.texto.trim(), definicion }),
+    mutationFn: () => probarReparto({ ...datos, id_app: datos.id_app ?? numeros[0]?.id, texto: datos.texto.trim(), definicion }),
     onSuccess: (r) => {
       setProbado({ camino, resultado: r })
       alResultado(r)
@@ -92,6 +96,14 @@ export function PruebaReparto({ definicion, camino, alResultado }: PruebaReparto
           { valor: 'anuncio', etiqueta: 'Desde un anuncio' },
         ]}
       />
+      {numeros.length > 1 ? (
+        <Seleccion
+          etiqueta="Escribe al número"
+          valor={String(datos.id_app ?? numeros[0].id)}
+          alCambiar={(v) => cambiar({ id_app: Number(v) })}
+          opciones={numeros.map((n) => ({ valor: String(n.id), etiqueta: etiquetaNumero(n) }))}
+        />
+      ) : null}
       <div className="grid gap-2">
         <Label htmlFor="prueba-texto">Su primer mensaje</Label>
         <Input id="prueba-texto" value={datos.texto} maxLength={1000} onChange={(e) => cambiar({ texto: e.target.value })} className="h-9" />

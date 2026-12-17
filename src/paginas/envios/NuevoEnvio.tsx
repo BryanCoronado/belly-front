@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { crearEnvio, leerAudienciaEnvio, leerPlantillasEnvio, type FiltrosClientes, type ModoEnvio } from '@/api'
 import { Campo } from '@/components/Campo'
+import { SelectorNumero } from '@/components/SelectorNumero'
 import { Button } from '@/components/ui/button'
+import { useWhatsappConectado } from '@/hooks/use-whatsapp'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { useModoAhorro } from '@/lib/modo-ahorro'
@@ -57,14 +59,17 @@ export function NuevoEnvio() {
   const [nombre, setNombre] = useState(nombrePorDefecto)
   const [confirmando, setConfirmando] = useState(false)
   const areaTexto = useRef<HTMLTextAreaElement>(null)
+  const { numeros } = useWhatsappConectado()
+  const [idAppElegido, setIdAppElegido] = useState<number | null>(null)
+  const idApp = idAppElegido ?? numeros[0]?.id ?? null
 
   const audiencia = useQuery({
-    queryKey: [...CLAVE_ENVIOS, 'audiencia', filtros, modo],
-    queryFn: () => leerAudienciaEnvio(filtros, modo),
+    queryKey: [...CLAVE_ENVIOS, 'audiencia', filtros, modo, idApp],
+    queryFn: () => leerAudienciaEnvio(filtros, modo, idApp),
   })
   const plantillas = useQuery({
-    queryKey: [...CLAVE_ENVIOS, 'plantillas'],
-    queryFn: leerPlantillasEnvio,
+    queryKey: [...CLAVE_ENVIOS, 'plantillas', idApp],
+    queryFn: () => leerPlantillasEnvio(idApp),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -105,6 +110,7 @@ export function NuevoEnvio() {
         nombre: nombre.trim(),
         modo,
         filtros,
+        id_app: idApp,
         ...(modo === 'texto'
           ? { mensaje: mensaje.trim() }
           : {
@@ -192,6 +198,15 @@ export function NuevoEnvio() {
               <Pregunta ayuda="Se envía al confirmar. Las respuestas llegan al chat de quien atiende a cada cliente.">
                 ¿Qué les mandas?
               </Pregunta>
+              <SelectorNumero
+                numeros={numeros}
+                idApp={idApp}
+                alElegir={(id) => {
+                  setIdAppElegido(id)
+                  setIdPlantilla('')
+                  setVariables([])
+                }}
+              />
               <ModoMensaje modo={modo} alElegir={elegirModo} />
               {modo === 'texto' ? (
                 <EditorTexto mensaje={mensaje} alCambiar={setMensaje} areaRef={areaTexto} />

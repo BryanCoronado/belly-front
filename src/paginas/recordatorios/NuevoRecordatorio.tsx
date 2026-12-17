@@ -11,7 +11,9 @@ import {
   type RecurrenciaRecordatorio,
 } from '@/api'
 import { Campo } from '@/components/Campo'
+import { SelectorNumero } from '@/components/SelectorNumero'
 import { Button } from '@/components/ui/button'
+import { useWhatsappConectado } from '@/hooks/use-whatsapp'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { avisoError, avisoExito } from '@/lib/avisos'
 import { contarVariables, textoPlantilla } from '../chat/formato'
@@ -66,14 +68,17 @@ export function NuevoRecordatorio() {
   const [recurrencia, setRecurrencia] = useState<RecurrenciaRecordatorio>('una_vez')
   const [confirmando, setConfirmando] = useState(false)
   const areaTexto = useRef<HTMLTextAreaElement>(null)
+  const { numeros } = useWhatsappConectado()
+  const [idAppElegido, setIdAppElegido] = useState<number | null>(null)
+  const idApp = idAppElegido ?? numeros[0]?.id ?? null
 
   const audiencia = useQuery({
-    queryKey: [...CLAVE_RECORDATORIOS, 'audiencia', filtros, modo],
-    queryFn: () => leerAudienciaRecordatorio(filtros, modo),
+    queryKey: [...CLAVE_RECORDATORIOS, 'audiencia', filtros, modo, idApp],
+    queryFn: () => leerAudienciaRecordatorio(filtros, modo, idApp),
   })
   const plantillas = useQuery({
-    queryKey: [...CLAVE_RECORDATORIOS, 'plantillas'],
-    queryFn: leerPlantillasRecordatorio,
+    queryKey: [...CLAVE_RECORDATORIOS, 'plantillas', idApp],
+    queryFn: () => leerPlantillasRecordatorio(idApp),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -119,6 +124,7 @@ export function NuevoRecordatorio() {
         nombre: nombre.trim(),
         modo,
         filtros,
+        id_app: idApp,
         programado_at: new Date(cuando).toISOString(),
         recurrencia,
         ...(modo === 'texto'
@@ -227,6 +233,15 @@ export function NuevoRecordatorio() {
               <Pregunta ayuda="Personaliza con nombre, fecha, hora de cita… Cada cliente recibe su versión.">
                 ¿Qué les dices?
               </Pregunta>
+              <SelectorNumero
+                numeros={numeros}
+                idApp={idApp}
+                alElegir={(id) => {
+                  setIdAppElegido(id)
+                  setIdPlantilla('')
+                  setVariables([])
+                }}
+              />
               <ModoMensaje modo={modo} alElegir={elegirModo} />
               {modo === 'texto' ? (
                 <EditorTexto mensaje={mensaje} alCambiar={setMensaje} areaRef={areaTexto} />

@@ -22,6 +22,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { PERMISO_CHAT, PERMISO_CLIENTES, usePermisos } from '@/lib/permisos'
+import { etiquetaNumero, useWhatsappConectado } from '@/hooks/use-whatsapp'
 import { esAdministrador, leerSesion } from '@/sesion'
 import { useAjustesCrm } from '../clientes/crm'
 import { fechaLista, leerFecha, nombreContacto, vistaPrevia } from './formato'
@@ -418,6 +419,7 @@ export function ItemChat({ chat, activo, alElegir, alEliminado, detalle }: Props
   const puedeBorrar = puede(PERMISO_CHAT, 'acc_eliminar')
   const puedeEtiquetar = puede(PERMISO_CLIENTES, 'acc_actualizar') && Boolean(chat.id_cliente)
   const etiquetasChat = chat.etiquetas ?? []
+  const { variosNumeros } = useWhatsappConectado()
 
   const archivar = useMutation({
     mutationFn: () => archivarChat(chat.id, !archivado),
@@ -513,13 +515,23 @@ export function ItemChat({ chat, activo, alElegir, alEliminado, detalle }: Props
         <div className="min-w-0 flex-1 border-b border-[#f2f2f2] py-[13px] pr-3 dark:border-[#222d34]">
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate text-[17px] leading-[21px] font-normal text-[var(--wa-texto)]">{nombre}</span>
-            <span
-              className={cn(
-                'shrink-0 text-[12px] leading-[14px]',
-                noLeidos ? 'font-medium text-[var(--wa-badge)]' : 'text-[var(--wa-muted)]',
-              )}
-            >
-              {fechaLista(chat.ultimo_mensaje_fecha)}
+            <span className="flex shrink-0 items-baseline gap-1.5">
+              {variosNumeros && chat.nombre_app ? (
+                <span
+                  title={`Entró por ${etiquetaNumero({ nombre: chat.nombre_app, telefono: chat.telefono_app ?? '' })}`}
+                  className="max-w-[7.5rem] truncate rounded bg-[#f0f2f5] px-1.5 py-px text-[11px] leading-[14px] text-[#54656f] dark:bg-[#202c33] dark:text-[#aebac1]"
+                >
+                  {chat.nombre_app}
+                </span>
+              ) : null}
+              <span
+                className={cn(
+                  'text-[12px] leading-[14px]',
+                  noLeidos ? 'font-medium text-[var(--wa-badge)]' : 'text-[var(--wa-muted)]',
+                )}
+              >
+                {fechaLista(chat.ultimo_mensaje_fecha)}
+              </span>
             </span>
           </div>
           <div className="mt-[2px] flex items-center justify-between gap-2">
