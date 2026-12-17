@@ -6,7 +6,10 @@ export type HistorialMensajes = {
   hayAnteriores: boolean
 }
 
-export type PiezaMensaje = Partial<MensajeChat> & { id: number }
+export type PiezaMensaje = Omit<Partial<MensajeChat>, 'contesta'> & {
+  id: number
+  contesta?: MensajeChat['contesta'] | null
+}
 
 type AvisoChat = {
   id_conversacion?: number

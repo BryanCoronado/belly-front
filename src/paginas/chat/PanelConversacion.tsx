@@ -280,8 +280,8 @@ export function PanelConversacion({
     onError: (error) => avisoError(error, 'No se pudo archivar'),
   })
   const nombre = chat ? nombreContacto(chat) : ''
-  const ultimoMensajeCliente = [...(mensajes.data ?? [])].reverse().find((mensaje) => mensaje.contesta === 'cliente')?.created_at ?? null
-  const ventana = mensajes.data ? ventanaAbierta(mensajes.data) : null
+  const ultimoMensajeCliente = [...(listaMensajes ?? [])].reverse().find((mensaje) => mensaje.contesta === 'cliente')?.created_at ?? null
+  const ventana = listaMensajes ? ventanaAbierta(listaMensajes) : null
 
   const [infoAbierta, setInfoAbierta] = useState(false)
   const [buscando, setBuscando] = useState(false)
