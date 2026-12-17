@@ -9,6 +9,7 @@ import { errorDeMensaje, MarcaFalloWhatsapp } from './FalloWhatsapp'
 import { horaCorta } from './formato'
 import { IconoTickDoble, IconoTickSimple } from './iconosWa'
 import { InteractivoWa } from './InteractivoWa'
+import { ReaccionMensaje } from './ReaccionMensaje'
 import { ReproductorNotaVoz } from './ReproductorNotaVoz'
 import { TextoWhatsapp } from './textoWhatsapp'
 
@@ -135,6 +136,7 @@ export function BurbujaMensaje({
             )}
           </div>
         </div>
+        <ReaccionMensaje mensaje={mensaje} entrante={entrante} />
         {mensaje.interactivo ? <InteractivoWa interactivo={mensaje.interactivo} /> : null}
       </div>
       {puedeResponder && !entrante ? <BotonResponder alClick={responder} /> : null}

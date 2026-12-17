@@ -437,6 +437,7 @@ export type MensajeChat = {
   /** Botones o lista que envió el bot (se dibujan igual que en WhatsApp). */
   interactivo?: InteractivoChat
   pendiente?: boolean
+  reacciones?: { emoji: string; de: 'cliente' | 'negocio' }[]
 }
 
 export type ComponentePlantilla = {
@@ -616,6 +617,14 @@ export async function leerStickers(busqueda = ''): Promise<{ lista: StickerTiend
     lista: Array.isArray(datos.data) ? (datos.data as StickerTienda[]) : [],
     aviso: typeof datos.aviso === 'string' ? datos.aviso : null,
   }
+}
+
+export async function reaccionarMensaje(idConversacion: number, wamid: string, emoji: string): Promise<void> {
+  await solicitar('/v1/mensaje/reaccionar', {
+    method: 'POST',
+    cuerpo: { id_conversacion: idConversacion, id_mensaje_whatsapp: wamid, emoji },
+    conToken: true,
+  })
 }
 
 export async function leerMensajes(idConversacion: number): Promise<MensajeChat[]> {
