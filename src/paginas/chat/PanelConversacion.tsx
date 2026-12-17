@@ -564,7 +564,6 @@ export function PanelConversacion({
         <Redactor
           idConversacion={idConversacion}
           ventanaAbierta={ventana ?? true}
-          enviando={envio.isPending}
           cita={cita}
           alCancelarCita={() => setCita(null)}
           alEnviar={async (datos) => {

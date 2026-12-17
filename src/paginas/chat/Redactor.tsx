@@ -5,7 +5,6 @@ import {
   ImagePlus,
   BookImage,
   LayoutTemplate,
-  Loader2,
   MapPin,
   Mic,
   Paperclip,
@@ -91,14 +90,13 @@ const borradores = new Map<number, string>()
 type Props = {
   idConversacion: number
   ventanaAbierta: boolean
-  enviando: boolean
   cita?: CitaRedactor | null
   alCancelarCita?: () => void
   alEnviar: (envio: EnvioRedactor) => Promise<unknown>
   alUsarPlantilla: () => void
 }
 
-export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCancelarCita, alEnviar, alUsarPlantilla }: Props) {
+export function Redactor({ idConversacion, ventanaAbierta, cita, alCancelarCita, alEnviar, alUsarPlantilla }: Props) {
   const [texto, setTexto] = useState(() => borradores.get(idConversacion) ?? '')
   const [idPrevio, setIdPrevio] = useState(idConversacion)
   const [archivo, setArchivo] = useState<File | null>(null)
@@ -161,7 +159,7 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
   }, [cita])
 
   const bloqueado = !ventanaAbierta
-  const puedeEnviar = !bloqueado && !enviando && (texto.trim() !== '' || archivo !== null)
+  const puedeEnviar = !bloqueado && (texto.trim() !== '' || archivo !== null)
 
   async function enviar(extra?: EnvioRedactor) {
     if (bloqueado) {
@@ -425,11 +423,6 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
         </div>
       ) : null}
       {errorArchivo ? <p className="mb-2 text-xs text-destructive">{errorArchivo}</p> : null}
-      {enviando ? (
-        <div className="mb-2 flex items-center gap-2 text-sm text-[var(--wa-muted)]">
-          <Loader2 className="size-4 animate-spin" /> Enviando…
-        </div>
-      ) : null}
 
       {emojisAbiertos ? (
         <PanelExpresiones
@@ -630,10 +623,9 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
             type="button"
             className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--wa-verde)] text-white hover:bg-[var(--wa-verde-oscuro)] disabled:bg-[#aebac1]"
             aria-label="Enviar"
-            disabled={enviando}
             onClick={() => void enviar()}
           >
-            {enviando ? <Loader2 className="size-5 animate-spin" /> : <IconoEnviar className="size-5" />}
+            <IconoEnviar className="size-5" />
           </button>
         ) : (
           <button
@@ -641,10 +633,9 @@ export function Redactor({ idConversacion, ventanaAbierta, enviando, cita, alCan
             className={cn(CLASE_ICONO, grabando && 'bg-[var(--wa-verde)] text-white hover:bg-[var(--wa-verde-oscuro)]')}
             aria-label={grabando ? 'Detener audio' : 'Grabar audio'}
             title={grabando ? 'Detener y enviar' : 'Mensaje de voz'}
-            disabled={enviando}
             onClick={() => (grabando ? detenerGrabacion(false) : void empezarGrabacion())}
           >
-            {enviando ? <Loader2 className="size-5 animate-spin" /> : <IconoMicrofono className="size-6" />}
+            <IconoMicrofono className="size-6" />
           </button>
         )}
       </div>
