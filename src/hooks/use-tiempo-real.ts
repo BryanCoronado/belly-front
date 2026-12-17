@@ -25,7 +25,7 @@ type Aviso = {
   nombre?: string | null
   preview?: string | null
   contesta?: 'cliente' | 'usuario' | 'bot' | null
-  motivo?: 'mensaje' | 'asignada' | 'estado' | 'actualizacion'
+  motivo?: 'mensaje' | 'asignada' | 'estado' | 'actualizacion' | 'reaccion'
 }
 
 const URL_SOCKET = import.meta.env.VITE_SOCKET_URL || undefined
@@ -159,15 +159,20 @@ export function useTiempoReal() {
         (abierto.current.ruta === '/chats' || abierto.current.ruta === '/supervision') &&
         abierto.current.chat === id &&
         document.visibilityState === 'visible'
-      if (viendoEsteChat) return
+      if (viendoEsteChat && resuelto.motivo !== 'reaccion') return
 
       ultimo.current = { id, cuando: ahora }
 
       const titulo =
-        resuelto.motivo === 'asignada'
-          ? `Nuevo chat · ${resuelto.nombre || 'Cliente'}`
-          : resuelto.nombre || 'Nuevo mensaje'
-      const descripcion = resuelto.preview || (resuelto.motivo === 'asignada' ? 'Conversación asignada' : 'Escribió un mensaje')
+        resuelto.motivo === 'reaccion'
+          ? `${resuelto.nombre || 'Cliente'} reaccionó`
+          : resuelto.motivo === 'asignada'
+            ? `Nuevo chat · ${resuelto.nombre || 'Cliente'}`
+            : resuelto.nombre || 'Nuevo mensaje'
+      const descripcion =
+        resuelto.motivo === 'reaccion'
+          ? resuelto.preview || 'Reaccionó a un mensaje'
+          : resuelto.preview || (resuelto.motivo === 'asignada' ? 'Conversación asignada' : 'Escribió un mensaje')
       const abrir = () => ir(`/chats?c=${id}`)
 
       registrarAviso({ idConversacion: id, titulo, descripcion })

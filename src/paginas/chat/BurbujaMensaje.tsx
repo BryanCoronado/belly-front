@@ -76,7 +76,7 @@ export function BurbujaMensaje({
   }
 
   return (
-    <div className={cn('group/burbuja flex items-center gap-1', agrupada ? 'mt-0.5' : 'mt-2', entrante ? 'justify-start' : 'justify-end')}>
+    <div className={cn('group/burbuja flex items-center gap-1', agrupada ? 'mt-0.5' : 'mt-2', mensaje.reacciones?.length ? 'mb-2' : '', entrante ? 'justify-start' : 'justify-end')}>
       {puedeResponder && entrante ? <BotonResponder alClick={responder} /> : null}
       <div className="flex max-w-[min(96%,36rem)] flex-col gap-1 sm:max-w-[82%]">
         <div
@@ -135,6 +135,19 @@ export function BurbujaMensaje({
               <EstadoEnvio estado={Number(mensaje.id_estado)} pendiente={mensaje.pendiente} claro={metaSobreMedia} error={fallo} />
             )}
           </div>
+          {mensaje.reacciones?.length ? (
+            <span className={cn('absolute -bottom-2.5 z-10 flex gap-0.5', entrante ? 'left-1' : 'right-1')}>
+              {mensaje.reacciones.map((reaccion) => (
+                <span
+                  key={reaccion.de}
+                  className="rounded-full border border-black/5 bg-white px-1 text-[15px] leading-5 shadow-sm"
+                  title={reaccion.de === 'cliente' ? 'Cliente' : 'Tu número'}
+                >
+                  {reaccion.emoji}
+                </span>
+              ))}
+            </span>
+          ) : null}
         </div>
         <ReaccionMensaje mensaje={mensaje} entrante={entrante} />
         {mensaje.interactivo ? <InteractivoWa interactivo={mensaje.interactivo} /> : null}

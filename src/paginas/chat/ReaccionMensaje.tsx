@@ -26,13 +26,10 @@ export function ReaccionMensaje({ mensaje, entrante }: { mensaje: MensajeChat; e
     onError: (error) => avisoError(error, 'No se pudo reaccionar'),
   })
 
-  if (!wamid || mensaje.pendiente) {
-    return mensaje.reacciones?.length ? <Pastillas reacciones={mensaje.reacciones} /> : null
-  }
+  if (!wamid || mensaje.pendiente) return null
 
   return (
     <div className={cn('flex items-center gap-1', entrante ? 'justify-start' : 'justify-end')}>
-      {mensaje.reacciones?.length ? <Pastillas reacciones={mensaje.reacciones} /> : null}
       <div className="relative">
         <button
           type="button"
@@ -83,17 +80,5 @@ export function ReaccionMensaje({ mensaje, entrante }: { mensaje: MensajeChat; e
         ) : null}
       </div>
     </div>
-  )
-}
-
-function Pastillas({ reacciones }: { reacciones: NonNullable<MensajeChat['reacciones']> }) {
-  return (
-    <span className="-mt-1 flex gap-1">
-      {reacciones.map((reaccion) => (
-        <span key={reaccion.de} className="rounded-full border bg-white px-1.5 text-sm leading-5 shadow-sm" title={reaccion.de === 'cliente' ? 'Cliente' : 'Tu número'}>
-          {reaccion.emoji}
-        </span>
-      ))}
-    </span>
   )
 }
