@@ -21,14 +21,14 @@ export function PresenciaWeb({ compacto = false }: { compacto?: boolean }) {
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Radio className="size-4 text-emerald-600" />
-          En la web ahora
+          Conectados ahora
         </h2>
         <span className="text-xs text-muted-foreground">{usando.length === 1 ? '1 persona' : `${usando.length} personas`}</span>
       </div>
       {consulta.data?.disponible === false ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">Falta actualizar la base para ver quién está conectado.</p>
       ) : usando.length === 0 && !consulta.isPending ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">Nadie tiene el CRM abierto en este momento.</p>
+        <p className="px-4 pb-4 text-sm text-muted-foreground">Nadie tiene el CRM ni la app abiertos en este momento.</p>
       ) : (
         <Lista personas={compacto ? usando.slice(0, 5) : usando} />
       )}
@@ -61,7 +61,7 @@ function Lista({ personas, tenue = false }: { personas: PersonaEnWeb[]; tenue?: 
               {persona.empresa || 'Sin empresa'} · @{persona.usuario}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {nombrePantalla(persona.ruta)} · entró {hace(persona.desde)}
+              {persona.ruta.startsWith('/app') ? 'App' : 'Web'} · {nombrePantalla(persona.ruta)} · entró {hace(persona.desde)}
             </p>
           </div>
         </li>
@@ -71,6 +71,7 @@ function Lista({ personas, tenue = false }: { personas: PersonaEnWeb[]; tenue?: 
 }
 
 function nombrePantalla(ruta: string) {
+  if (ruta.startsWith('/app')) return 'App de asesores'
   const exacta = PANTALLAS.find(([prefijo]) => prefijo === ruta)
   if (exacta) return exacta[1]
   const prefijo = PANTALLAS.find(([base]) => ruta.startsWith(`${base}/`))
