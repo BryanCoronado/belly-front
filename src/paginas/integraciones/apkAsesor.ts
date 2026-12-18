@@ -1,6 +1,6 @@
 /** APK embebido en el front (`public/app/belly-asesor.apk`). Se descarga desde el CRM, no se sube. */
 export const APK_ASESOR_PATH = '/app/belly-asesor.apk'
-export const APK_ASESOR_VERSION = '1.0.3'
+export const APK_ASESOR_VERSION = '1.0.4'
 
 export function urlApkAsesor(): string {
   if (typeof window === 'undefined') return APK_ASESOR_PATH
